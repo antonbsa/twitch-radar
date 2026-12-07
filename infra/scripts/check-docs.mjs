@@ -9,6 +9,8 @@
  * .claude/agents/*.md and .claude/skills/**\/*.md. In the agent-facing files
  * (AGENTS.md, agents, skills) it also fails on an `npm run` script that
  * doesn't exist and on a backticked file path that matches no tracked file.
+ * Across tracked text files it fails on an `AGENTS.md "<Section>"` citation
+ * whose heading is gone.
  *
  * Usage: node infra/scripts/check-docs.mjs
  */
@@ -179,12 +181,39 @@ function staleReferences(file, text, tracked) {
   return found
 }
 
+// `apps/api/AGENTS.md "KV gotchas"`, `AGENTS.md`'s "Tests", `AGENTS.md \"Env Vars\"` (inside a JS string).
+const SECTION_CITATION =
+  /(?:([\w./-]+)\/)?AGENTS\.md`?(?:'s)?,?\s+\\?"([^"<\\\n]+)\\?"/g
+const CITING_FILE =
+  /\.(ts|tsx|mts|mjs|js|md|yaml|yml|json|jsonc|sh)$|^\.husky\//
+
+/** Citations of an AGENTS.md section by heading text, which a rename breaks silently. */
+function staleSectionCitations(tracked) {
+  const found = []
+  for (const file of tracked.filter((f) => CITING_FILE.test(f))) {
+    const abs = resolve(REPO_ROOT, file)
+    if (!existsSync(abs)) continue
+    for (const [i, line] of readFileSync(abs, "utf8").split("\n").entries()) {
+      for (const [, dir, heading] of line.matchAll(SECTION_CITATION)) {
+        const target = resolve(REPO_ROOT, dir ?? "", "AGENTS.md")
+        if (!existsSync(target) || !anchorsOf(target).has(slugify(heading))) {
+          found.push(
+            `${file}:${i + 1}: no "${heading}" section in ${relative(REPO_ROOT, target)}`,
+          )
+        }
+      }
+    }
+  }
+  return found
+}
+
 const errors = checkDocsIndexes()
 const trackedFiles = execFileSync("git", ["ls-files"], {
   cwd: REPO_ROOT,
   encoding: "utf8",
   maxBuffer: 64 * 1024 * 1024,
 }).split("\n")
+errors.push(...staleSectionCitations(trackedFiles))
 
 for (const file of docFiles()) {
   const abs = resolve(REPO_ROOT, file)
