@@ -19,7 +19,7 @@ Issue → ADR/TN if a decision changes → implementation → review → PR → 
 2. **Decision.** If the work needs an accepted decision, add or update an ADR before broad coding. Research that changes nothing goes in a TN (see below).
 3. **Implement** via [implement](.claude/skills/implement), committed together with the spec/task updates it completes. It splits an issue into native sub-issues with "blocked by" links when its parts ship separately, and implements the unblocked ones in parallel worktrees.
 4. **Review** via [review](.claude/skills/review), run by step 6 of [implement](.claude/skills/implement) ([ADR 0066](docs/decisions/0066-isolated-pre-pr-review-by-fresh-subagents.md)): fresh subagents get the diff, the spec and the `AGENTS.md` files, never the handoff.
-5. **PR** via [open-pr](.claude/skills/open-pr): tests, migrations/config and ADRs/docs are part of the review. The skill owns the labels rule.
+5. **PR** via [open-pr](.claude/skills/open-pr): tests, migrations/config and ADRs/docs are part of the review; `.github/workflows/pr-labels.yaml` applies the labels.
 6. **Release** via [release](.claude/skills/release). Merging to `main` only deploys preview; production ships when a release is published ([ADR 0041](docs/decisions/0041-release-gated-production-deploys.md)).
 
 ## One Concern Per PR

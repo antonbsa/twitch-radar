@@ -1,0 +1,10 @@
+# Risk labels the release notes and the release skill's deploy notes key on (.github/release.yml).
+migration:
+  - changed-files:
+      - any-glob-to-any-file: infra/migrations/**
+config:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/api/wrangler.jsonc
+          - apps/api/src/crons.ts
+          - apps/api/src/env.ts

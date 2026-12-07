@@ -16,11 +16,7 @@ Publishing a GitHub release **is** the production deploy: [`deploy-release.yaml`
 
 2. **Gather the range.** `git log <last-tag>..main --no-merges --pretty="%h %s"` for the commits, and `gh pr list --state merged --base main --limit 50 --json number,title,labels,mergedAt` for the PRs. Read the commits, not just the PR titles - merge commits hide the Conventional Commit prefixes that tell you what kind of change each one is.
 
-3. **Validate every PR in range has a label.** `.github/release.yml` categorizes purely on labels (see "Labels" below); an unlabeled PR silently lands in "Other Changes" instead of the functional category (Features/Fixes/Docs & Decisions) it belongs in. For every merged PR since the last tag with an empty `labels` array:
-   - Read its changed files (`gh pr view <n> --json files`) and title/commit prefixes.
-   - Apply `migration` if it touches `infra/migrations`, `config` if it touches `apps/api/wrangler.jsonc` / `apps/api/src/crons.ts` / `apps/api/src/env.ts`, plus the applicable default (`bug` for `fix:`, `enhancement` for `feat:`, `documentation` for `docs:`) - same rule as `open-pr`. `migration`/`config` don't have their own category in `release.yml` (see "Labels" below) - they still describe risk, surfaced in step 4 and the notes' prose, not in how the PR is grouped.
-   - `chore:`/`refactor:`/`test:`-prefixed PRs that touch none of the risk paths above have no correct default label - leave them unlabeled (they correctly fall into "Other Changes", which exists precisely so unlabeled work isn't dropped, not miscategorized into something it isn't).
-   - Present the suggested labels to the human before applying (`gh pr edit <n> --add-label "..."`) - this rewrites shared PR metadata, not local draft state.
+3. **Check every PR in range has its labels.** `.github/workflows/pr-labels.yaml` applies `migration`/`config` from the changed files and `enhancement`/`bug`/`documentation` from the title prefix, and `.github/release.yml` groups the notes by them. A `feat:`/`fix:`/`docs:` PR or one touching the risk paths that still has no label (opened before the workflow, or a title edited past it) gets the same labels by hand: present them to the human first (`gh pr edit <n> --add-label "..."`), since this rewrites shared PR metadata. Other unlabeled PRs correctly land in "Other Changes".
 
 4. **Check the three things that make a release risky**, and name each one explicitly in a short "Deploy notes" paragraph for the GitHub Release body if present (step 10) - not in `CHANGELOG.md`, whose readers are users, not operators:
    - New files in `infra/migrations` - irreversible against production D1. Say which tables/columns change.
@@ -69,15 +65,7 @@ Publishing a GitHub release **is** the production deploy: [`deploy-release.yaml`
 
 ## Labels
 
-`.github/release.yml` categorizes on labels. Check they exist with `gh label list`, and create any that are missing:
-
-```sh
-gh label create migration --color d93f0b --description "Touches infra/migrations - irreversible in prod"
-gh label create config --color d93f0b --description "Touches wrangler.jsonc, crons, or env vars"
-gh label create skip-changelog --color ededed --description "Omit from generated release notes"
-```
-
-`migration` and `config` deliberately have no category of their own: a PR carrying one still groups under its functional label (Features/Fixes/Docs & Decisions). They exist so step 4 and anyone auditing later can find what touched migrations/config; `open-pr` owns applying them at PR open. Unlabeled PRs land in "Other Changes" so nothing is dropped.
+`migration` and `config` describe risk, so they have no category of their own: a PR carrying one still groups under its functional label, and step 4 surfaces the risk in prose.
 
 ## Common mistakes
 
@@ -88,7 +76,6 @@ gh label create skip-changelog --color ededed --description "Omit from generated
 - Passing only one of `--notes` / `--generate-notes`: the body needs both halves.
 - Committing `CHANGELOG.md` without its `pt-BR`/`es` translations (ADR 0050).
 - Titling the release with a name suffix: the title is the version string alone.
-- Treating "Other Changes" as a substitute for labeling a `feat:`/`fix:`/`migration`/`config` PR.
 - Detecting migrations from PR titles: check `git diff --name-only <last-tag>..main -- infra/migrations`.
 - Bumping minor out of habit (most releases are patches), or reading a version from `package.json` (it has none; the git tag is the source of truth).
 - Inserting the new `## vX.Y.Z` heading below an older one or rewriting a prior section: entries are additive and reverse-chronological, below any `## Unreleased`.

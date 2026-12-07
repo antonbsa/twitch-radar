@@ -1,0 +1,33 @@
+name: PR labels
+
+# Applies the labels .github/release.yml groups release notes by. pull_request_target runs the default
+# branch's copy of this file and never checks out PR code, so a fork PR can't run anything with the write
+# token; the title reaches the shell only through an env var.
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    name: Apply type and risk labels
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/labeler@v5
+      - name: Apply the type label from the Conventional Commits title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          case "$TITLE" in
+            feat*) label=enhancement ;;
+            fix*) label=bug ;;
+            docs*) label=documentation ;;
+            *) exit 0 ;;
+          esac
+          gh pr edit "$PR" --add-label "$label"
