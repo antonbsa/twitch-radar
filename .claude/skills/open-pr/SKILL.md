@@ -22,11 +22,11 @@ Check the branch's state before writing anything; each check either passes silen
 Before describing the diff, scan what it adds for things that shouldn't ship:
 
 ```bash
-git diff origin/main...HEAD -U0 | grep -nE '^\+.*(console\.log|debugger|\.only\(|TODO|FIXME)'
+git diff origin/main...HEAD -U0 | grep -nE '^\+.*(console\.log|TODO|FIXME)'
 git diff --name-only --diff-filter=A origin/main...HEAD
 ```
 
-- Debug output (`console.log`, `debugger`) and focused tests (`.only(`, which makes CI skip the rest of the file).
+- Debug output (`console.log`); lint already rejects `debugger` and focused tests.
 - A new `TODO`/`FIXME` with no issue reference: open the issue and reference it, or drop the comment.
 - Added files that look accidental: screenshots, scratch scripts, anything that should be under the gitignored `.agents/`.
 - Secrets or real values copied from `.env.local` into a committed file.
@@ -64,7 +64,7 @@ If the branch shows no sign of `implement`'s isolated review (no `.agents/handof
 ## Common mistakes
 
 - Running `gh pr create` on a branch that already has an open PR, or from an unpushed branch.
-- Opening with a leftover `.only(`, `debugger` or stray file in the diff.
+- Opening with a leftover `console.log` or stray file in the diff.
 - Leaving an accepted split only in chat: a later session can't see it. Each concern gets its own branch (and issue) before this session ends.
 - Checking "added tests" without having run them.
 - Restating the diff instead of the _why_ in the Summary.

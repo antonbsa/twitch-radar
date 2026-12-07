@@ -53,7 +53,6 @@ for (let i = 0; i < ids.length; i += BATCH_SIZE) {
 - Validate input with a local `zod` schema and `.safeParse`, throw `ApiError(status, code, message)` on failure, respond with `jsonResponse(...)`. See `features/preferences/routes.ts`. Shared helpers (`parseBody`, `findOwnedRecord`, `authedRouter`) live in `http/handlers.ts`; mount each authenticated route group on an `authedRouter()` instead of repeating `requireAuth`.
 - Preference- and subscription-like rows (`channel_category_preferences`, `global_category_preferences`, `monitored_channels`) are idempotent lifecycle resources: create is an upsert that revives a disabled row, delete is a soft-disable via `disabled_at`, never a hard delete (ADRs 0029, 0030). A new resource of that shape matches this lifecycle.
 - `TwitchEventQueueMessage` and `NotificationJobMessage` (in `features/eventsub/types.ts` and `features/notifications/types.ts`) are discriminated unions (ADRs 0032, 0034): extend the union for a new event/job shape instead of adding a parallel message type.
-- Read validated config through `AppConfig` (derived in `env.ts`), never `process.env`.
 
 ## API contract doc
 
@@ -71,8 +70,7 @@ for (let i = 0; i < ids.length; i += BATCH_SIZE) {
 ## Error alerting
 
 - Symptom: a failure shows up only in Workers Logs, with no Sentry issue or Slack message, and the Cloudflare error count stays at zero. Why it slips past local checks: a `catch` that calls `logger.error` handles the error, so the invocation succeeds and `withSentry` never sees it (ADR 0047); `scheduled` isn't wrapped by `withSentry` at all, to stay under the Free plan's 10ms cron CPU, so `recordFailure` is its only path to Sentry; tests pass and nothing else flags the gap.
-- Every `catch` that logs a failure with `logger.error` also calls `recordFailure(<same message>, error)` from `lib/alerting.ts`. It buffers per invocation and sends one aggregated report; `reportFailure` is the awaitable variant for `waitUntil`.
-- A promise handed to `c.executionCtx.waitUntil` catches, logs and `recordFailure`s its own error (see `persistFollowedChannelsSyncDeferred`), since a rejection there reaches no handler.
+- Lint requires `recordFailure` in every swallowing `catch` that calls `logger.error`; a failure logged any other way (a helper, a `logger.warn` that should page) still needs it. `reportFailure` is the awaitable variant for `waitUntil`, whose promise must catch its own error (see `persistFollowedChannelsSyncDeferred`), since a rejection there reaches no handler.
 - `transientKind` in `lib/alerting.ts` downgrades known Cloudflare blips to a Sentry warning with no Slack page (ADR 0047). Symptom of a pattern that is too broad: a real bug stops paging. Match on specific platform messages only.
 - Verify for real: `npx wrangler tail --env preview` while forcing the failure (delete the `twitch:app_access_token` KV key, then set a bad `TWITCH_CLIENT_SECRET`) and confirm the Sentry issue and the Slack message. [docs/operations/secrets.md](../../docs/operations/secrets.md) "Error Alerting" has the setup.
 
