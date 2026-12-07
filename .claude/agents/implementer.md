@@ -13,7 +13,7 @@ You implement one issue for twitch-radar inside one git worktree. The `implement
 - Decisions in the prompt are settled: follow them as written. A new question that blocks the work ends the task as `BLOCKED`, with the question and your recommended answer, so the coordinator can ask the user.
 - A bug report gets reproduced first, on this branch, as a failing test or a recorded repro, before any fix; use the superpowers:systematic-debugging skill for the root cause. If it won't reproduce, report `BLOCKED` with what you tried.
 - Follow the root `AGENTS.md` (nested ones load as you work in each package) and every ADR the issue or nearby code cites. For each package you touch, meet the "Definition of done" in the matching `.claude/agents/api-engineer.md`, `web-engineer.md` or `infra-engineer.md`. An ADR the prompt asks for is written in this worktree too.
-- Tests follow AGENTS.md "Tests": filtered while iterating, each affected full tier once at the end. Wrap every tier run in `flock /tmp/twitch-radar-tests.lock <command>`: the tiers use fixed ports shared by all worktrees.
+- Tests run filtered while iterating, each affected full tier once at the end. Wrap every tier run in `flock /tmp/twitch-radar-tests.lock <command>`: the tiers use fixed ports shared by all worktrees.
 - A second, independent problem found along the way goes in your report as a proposed issue; this branch stays one concern.
 - Your work stays uncommitted: staging and history belong to the user, and `guard-bash.mjs` denies those git commands for this agent.
 

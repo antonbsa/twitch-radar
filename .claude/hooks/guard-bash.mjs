@@ -34,11 +34,11 @@ if (/\bgh\s+api\b/.test(command) && /releases/.test(command) && /draft\W+false/.
   decide("deny", "Publishing a draft release deploys production (ADR 0041) and stays a human action.")
 }
 
-// Root .env.local / .env.production hold real secrets that exist nowhere else (AGENTS.md "Env Vars").
+// Root .env.local / .env.production hold real secrets that exist nowhere else.
 // Only the command text is checked, so scripts that write them through fs (`npm run dev:mobile` sets PUBLIC_URL in .env.local) keep working.
 const SECRET_ENV = /(^|[/=])\.env\.(local|production)$/
 const isSecretEnv = (token) => SECRET_ENV.test(token)
-const ENV_DENY = "Writing, moving or deleting .env.local/.env.production is blocked: they hold real secrets that exist nowhere else (AGENTS.md \"Env Vars\"). Stop and ask the user to make this change."
+const ENV_DENY = "Writing, moving or deleting .env.local/.env.production is blocked: they hold real secrets that exist nowhere else. Stop and ask the user to make this change."
 
 if (/>\|?\s*['"]?[^\s'"]*\.env\.(local|production)(?=$|[\s'";|&)])/.test(command)) decide("deny", ENV_DENY)
 for (const raw of segments(command)) {

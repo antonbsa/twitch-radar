@@ -71,7 +71,7 @@ Each prompt carries exactly: the worktree's absolute path, the step 1 commands (
 
 **Correctness subagent prompt** includes:
 
-- The brief: "Find bugs the change introduces: wrong logic, unhandled edge or error cases, races, data a migration leaves inconsistent, behavior a test should pin but none does, web-platform APIs assumed to work on the installed iOS PWA (root `AGENTS.md`). Give file:line and a concrete failing scenario for each. Report only what you'd bet on. Under 400 words."
+- The brief: "Find bugs the change introduces: wrong logic, unhandled edge or error cases, races, data a migration leaves inconsistent, behavior a test should pin but none does, web-platform APIs assumed to work on the installed iOS PWA, which often lacks what Chromium has. Give file:line and a concrete failing scenario for each. Report only what you'd bet on. Under 400 words."
 
 If the spec is missing, skip the Spec subagent and note this in the final report.
 

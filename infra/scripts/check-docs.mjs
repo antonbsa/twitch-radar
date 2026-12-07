@@ -181,7 +181,7 @@ function staleReferences(file, text, tracked) {
   return found
 }
 
-// `apps/api/AGENTS.md "KV gotchas"`, `AGENTS.md`'s "Tests", `AGENTS.md \"Env Vars\"` (inside a JS string).
+// `apps/api/AGENTS.md "<Section>"`, `AGENTS.md`'s "<Section>", and the escaped-quote form inside a JS string.
 const SECTION_CITATION =
   /(?:([\w./-]+)\/)?AGENTS\.md`?(?:'s)?,?\s+\\?"([^"<\\\n]+)\\?"/g
 const CITING_FILE =
