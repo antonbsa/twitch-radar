@@ -67,14 +67,13 @@ Keep them short: inline is 1-2 lines above the relevant line. JSDoc only when th
 
 ## Commits
 
-- Conventional Commits: `feat:` runtime behavior, `fix:` bug fixes, `docs:` docs/agent instructions, `test:` test-only, `chore:` tooling/deps/formatting/maintenance, `refactor:` restructuring without behavior change. If a change touches both docs and tooling or scripts, use `chore:`.
-- Subject: imperative, ≤72 chars, no trailing period; it must stand alone in `git log --oneline`.
+- `.husky/commit-msg` enforces the subject shape (one of the six types below, ≤72 chars, no trailing period). Pick the type by what changed: `feat:` runtime behavior, `fix:` bug fixes, `docs:` docs/agent instructions, `test:` test-only, `chore:` tooling/deps/formatting, or docs mixed with tooling, `refactor:` restructuring without behavior change. Write the subject in the imperative so it stands alone in `git log --oneline`.
 - Body is optional; skip it when the subject says everything. When present: 1–4 `- ` bullets, one line each, no hard wrap. Each says why or what's non-obvious (constraint, rejected alternative, side effect), never a file-by-file how.
 - Context that has a home elsewhere (incident history, design rationale) stays in its issue/ADR/PR; the commit points to it in a footer (`Refs: #73, ADR 0049`) instead of retelling it. Only the first commit of a branch carries the footer; follow-up commits on the same branch skip it, since they ship in the same PR.
 - Merge commits: subject only, plus one bullet if resolving conflicts required a non-obvious choice.
 - When your work changed git-tracked files, end the final response with one suggested commit message; with no tracked change, write nothing about commits (no "no commit needed" line). While iterating on the same uncommitted work, update that single suggestion to cover the whole change set; start a new one only after a commit or when separate work begins.
 - Mention only git-tracked files, in the commit suggestion and the rest of the reply; gitignored paths (`.env.local`, `.agents/`) stay out of it.
-- Commits and PR descriptions carry the user's authorship only: no `Co-Authored-By` trailer or attribution line. `attribution` in `.claude/settings.json` turns off Claude's defaults, and `.husky/commit-msg` rejects the trailer.
+- PR descriptions carry the user's authorship only, with no attribution line (commits are covered by `.husky/commit-msg` and `attribution` in `.claude/settings.json`).
 
 ## Markdown
 
