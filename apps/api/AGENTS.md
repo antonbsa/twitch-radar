@@ -74,7 +74,6 @@ for (let i = 0; i < ids.length; i += BATCH_SIZE) {
 - `transientKind` in `lib/alerting.ts` downgrades known Cloudflare blips to a Sentry warning with no Slack page (ADR 0047). Symptom of a pattern that is too broad: a real bug stops paging. Match on specific platform messages only.
 - Verify for real: `npx wrangler tail --env preview` while forcing the failure (delete the `twitch:app_access_token` KV key, then set a bad `TWITCH_CLIENT_SECRET`) and confirm the Sentry issue and the Slack message. [docs/operations/secrets.md](../../docs/operations/secrets.md) "Error Alerting" has the setup.
 
-## Change together
+## Scheduled jobs
 
-- There is one cron trigger per environment, `* * * * *`, and `scheduled.ts` picks the jobs due from the minute of `controller.scheduledTime` (table in `src/crons.ts`, ADR 0057). Cloudflare caps cron triggers account-wide (5), so a new scheduled job adds a minute-table entry and a `scheduledJobLogFields` name, never a `wrangler.jsonc` trigger. Keep `CRON_MINUTELY` and every `triggers.crons` in `wrangler.jsonc` identical.
-- The zod schema in `src/env.ts` and the `.env.development` placeholders move in the same change.
+A new scheduled job adds an entry to the minute table in `src/crons.ts` and a `scheduledJobLogFields` name; `tests/api/cron-config.test.ts` fails on any extra `wrangler.jsonc` trigger, since Cloudflare caps them account-wide (ADR 0057).
