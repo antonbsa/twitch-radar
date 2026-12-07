@@ -28,7 +28,7 @@
      reasoning. Include alternatives that were considered and discarded, and why - this is the
      one place that context survives once the PR ships (a PR description only carries the final
      state, not the road not taken). If a resolution is itself an accepted decision the code must
-     keep following, it should also have its own ADR (per AGENTS.md "Development Workflow") -
+     keep following, it should also have its own ADR (per AGENTS.md "Workflow") -
      link it here rather than duplicating its content. Also list each review finding you rejected (implement's review step) with a one-line reason, so the human sees what was dismissed. -->
 
 ## Trade-offs & Known Follow-ups
@@ -36,7 +36,7 @@
 <!-- Anything deliberately deferred, simplified, or left as a known limitation - and why that was
      an acceptable trade-off for this change. This is a record of what was consciously not done
      here, not a TODO list to work through next. If something here warrants tracked follow-up
-     work, open a GitHub issue for it (per AGENTS.md "Development Workflow") rather than leaving
+     work, open a GitHub issue for it (per AGENTS.md "Workflow") rather than leaving
      it only as a line in this file. -->
 
 ## How to Validate
