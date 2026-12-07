@@ -66,6 +66,17 @@ for (const raw of segments(command)) {
   if (movesWorktree) decide("deny", WORKTREE_DENY)
 }
 
+// Worktrees share one stash stack, so an unlabeled stash or a pop/drop can take another session's entry.
+const STASH_DENY = "Worktrees share one stash stack, so `git stash`/`pop`/`drop` can take another session's entry. Set work aside with a temporary WIP commit, or `git stash push -u -m <unique-tag>` and later `git stash apply <sha>`."
+for (const raw of segments(command)) {
+  const [bin, ...args] = program(raw)
+  const sub = args.filter((arg, i) => !arg.startsWith("-") && !["-C", "-c", "-m", "--message"].includes(args[i - 1]))
+  if (bin?.split("/").pop() !== "git" || sub[0] !== "stash") continue
+  const action = sub[1] ?? "push"
+  const labeled = args.some((arg) => ["-m", "--message"].includes(arg) || arg.startsWith("--message="))
+  if (["pop", "drop", "clear"].includes(action) || (["push", "save"].includes(action) && !labeled)) decide("deny", STASH_DENY)
+}
+
 // Local D1: anything beyond a single read needs the user's yes every time (apps/api/AGENTS.md "D1 debug queries").
 if (/\bd1\s+execute\b/.test(command)) {
   const sql = command.match(/--command(?:=|\s+)(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))/)
