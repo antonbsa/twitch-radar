@@ -28,5 +28,6 @@ TNs never carry authorization on their own. If a TN's conclusion later becomes s
 - [0005 — Incremental Follow Sync Not Justified](0005-incremental-follow-sync-not-justified.md) · Explored, not adopted
 - [0006 — Category Art In Push Notifications Not Justified](0006-category-art-in-push-notifications-not-justified.md) · Explored, not adopted
 - [0007 — Client-Side Notification Digest Not Viable On iOS](0007-client-side-notification-digest-not-viable-on-ios.md) · Explored, not adopted · see ADR 0055
+- [0008 — Agent Instruction Ablation On A Web Fix](0008-agent-instruction-ablation-on-a-web-fix.md) · Deferred
 
 <!-- docs-index:end -->

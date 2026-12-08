@@ -13,8 +13,7 @@ function parseDevVars(filePath: string): Record<string, string> {
   )
 }
 
-// Single source of truth for dev env vars (see AGENTS.md "Env Vars: Single
-// Source Of Truth"): `.env.development` (committed placeholders), overridden
+// Single source of truth for dev env vars: `.env.development` (committed placeholders), overridden
 // by the gitignored `.env.local`.
 export function loadDevVars(): Record<string, string> {
   const localPath = resolve(import.meta.dirname, ".env.local")

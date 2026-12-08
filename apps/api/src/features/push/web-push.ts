@@ -71,7 +71,7 @@ export async function importVapidSigningKey(
     )
   } catch (error) {
     // .env.development ships empty/placeholder VAPID values on purpose (see
-    // AGENTS.md "Env Vars: Single Source Of Truth") — they pass env.ts's
+    // docs/guides/run-locally.md) — they pass env.ts's
     // length checks but aren't a real P-256 key pair, so WebCrypto rejects
     // them here with an opaque DOMException. Surface the actual fix instead.
     throw new Error(

@@ -14,8 +14,7 @@ You handle infrastructure and operational config for twitch-radar's Cloudflare W
 ## Definition of done
 
 - Migrations: run `npm run db:setup` and confirm `npm run test:api` passes against the new schema.
-- wrangler/cron changes: `crons.ts` and `wrangler.jsonc` still agree, and the scheduled-ops test in `npm run test:api` passes.
-- Env var changes: the zod schema in `apps/api/src/env.ts` and the `.env.development` placeholder are updated together.
+- wrangler/cron or env var changes: `npm run test:api` passes (it boots the worker on `.env.development` alone and checks the cron triggers).
 
 ## Boundaries
 

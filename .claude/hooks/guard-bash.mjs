@@ -34,11 +34,11 @@ if (/\bgh\s+api\b/.test(command) && /releases/.test(command) && /draft\W+false/.
   decide("deny", "Publishing a draft release deploys production (ADR 0041) and stays a human action.")
 }
 
-// Root .env.local / .env.production hold real secrets that exist nowhere else (AGENTS.md "Env Vars").
+// Root .env.local / .env.production hold real secrets that exist nowhere else.
 // Only the command text is checked, so scripts that write them through fs (`npm run dev:mobile` sets PUBLIC_URL in .env.local) keep working.
 const SECRET_ENV = /(^|[/=])\.env\.(local|production)$/
 const isSecretEnv = (token) => SECRET_ENV.test(token)
-const ENV_DENY = "Writing, moving or deleting .env.local/.env.production is blocked: they hold real secrets that exist nowhere else (AGENTS.md \"Env Vars\"). Stop and ask the user to make this change."
+const ENV_DENY = "Writing, moving or deleting .env.local/.env.production is blocked: they hold real secrets that exist nowhere else. Stop and ask the user to make this change."
 
 if (/>\|?\s*['"]?[^\s'"]*\.env\.(local|production)(?=$|[\s'";|&)])/.test(command)) decide("deny", ENV_DENY)
 for (const raw of segments(command)) {
@@ -64,6 +64,17 @@ for (const raw of segments(command)) {
     (name === "git" && sub[0] === "worktree" && sub[1] === "move") ||
     (name === "mv" && args.some((arg) => /\.agents\/worktrees\/[^/\s]/.test(arg)))
   if (movesWorktree) decide("deny", WORKTREE_DENY)
+}
+
+// Worktrees share one stash stack, so an unlabeled stash or a pop/drop can take another session's entry.
+const STASH_DENY = "Worktrees share one stash stack, so `git stash`/`pop`/`drop` can take another session's entry. Set work aside with a temporary WIP commit, or `git stash push -u -m <unique-tag>` and later `git stash apply <sha>`."
+for (const raw of segments(command)) {
+  const [bin, ...args] = program(raw)
+  const sub = args.filter((arg, i) => !arg.startsWith("-") && !["-C", "-c", "-m", "--message"].includes(args[i - 1]))
+  if (bin?.split("/").pop() !== "git" || sub[0] !== "stash") continue
+  const action = sub[1] ?? "push"
+  const labeled = args.some((arg) => ["-m", "--message"].includes(arg) || arg.startsWith("--message="))
+  if (["pop", "drop", "clear"].includes(action) || (["push", "save"].includes(action) && !labeled)) decide("deny", STASH_DENY)
 }
 
 // Local D1: anything beyond a single read needs the user's yes every time (apps/api/AGENTS.md "D1 debug queries").

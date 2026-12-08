@@ -37,6 +37,7 @@
     "check-docs": "node infra/scripts/check-docs.mjs",
     "docs:index": "node infra/scripts/docs-indexes.mjs",
     "check-i18n": "node infra/scripts/check-i18n.mjs",
+    "check-web-components": "node infra/scripts/check-web-components.mjs",
     "check-migrations": "node infra/scripts/check-migrations.mjs",
     "check-production-bundle": "node infra/scripts/check-production-bundle.mjs",
     "check-secrets:production": "node infra/scripts/deploy/check-secrets.mjs --env production",

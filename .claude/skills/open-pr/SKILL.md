@@ -22,11 +22,11 @@ Check the branch's state before writing anything; each check either passes silen
 Before describing the diff, scan what it adds for things that shouldn't ship:
 
 ```bash
-git diff origin/main...HEAD -U0 | grep -nE '^\+.*(console\.log|debugger|\.only\(|TODO|FIXME)'
+git diff origin/main...HEAD -U0 | grep -nE '^\+.*(console\.log|TODO|FIXME)'
 git diff --name-only --diff-filter=A origin/main...HEAD
 ```
 
-- Debug output (`console.log`, `debugger`) and focused tests (`.only(`, which makes CI skip the rest of the file).
+- Debug output (`console.log`); lint already rejects `debugger` and focused tests.
 - A new `TODO`/`FIXME` with no issue reference: open the issue and reference it, or drop the comment.
 - Added files that look accidental: screenshots, scratch scripts, anything that should be under the gitignored `.agents/`.
 - Secrets or real values copied from `.env.local` into a committed file.
@@ -48,7 +48,6 @@ Judge each hit: `console.log` in `infra/scripts` is often intended output. Repor
    - **Write in the project's vocabulary, briefly.** Use the [GLOSSARY.md](../../../GLOSSARY.md) terms (Channel State, Snapshot, Event, Stale Event, State Change) exactly as defined, not synonyms. No preamble ("This PR..."); lead each section with its content.
 6. Checklist: check only boxes that are actually true. For anything unchecked, add a one-line reason (e.g. "manual only - no harness for push permission prompts"). This includes the migration/config and ADR/docs items - if the PR touches `infra/migrations`, `wrangler.jsonc`, crons, or env vars, call it out in the Summary too, not just the checkbox. Do not add a lint/typecheck/test pass-fail recap anywhere in the PR (Summary, Impact, or a re-added checklist box) - CI enforces all of that on every push, and repeating "tests pass" here is exactly the kind of process narration excluded by rule 5, not a stated effect.
    - Milestone: if the References section has a `Closes #123`/`Fixes #123`, read that issue's milestone (`gh issue view 123 --json milestone`) and set the same milestone on the PR (`gh pr edit --milestone ...` or via `gh pr create`). Today milestones are tracked on issues only - this keeps the PR carrying the same milestone marker instead of losing it at merge time. If the closed issue has no milestone, don't invent one - leave the PR's unset too.
-   - Labels: apply them when opening the PR (`gh pr create --label ...` or `gh pr edit --add-label ...`), not only when asked: `migration` if it touches `infra/migrations`; `config` if it touches `apps/api/wrangler.jsonc`, `crons.ts`, or `env.ts`; plus the default label (`bug`, `enhancement`, `documentation`). These drive the categorized release notes in [.github/release.yml](../../../.github/release.yml): an unlabeled PR silently lands in "Other Changes", and `migration`/`config` have no category of their own - `release` calls out that risk in the notes' prose instead.
 7. Impact section: the specific effect, not the mechanism - name the capability/fix/behavior change precisely, then attach proof (command output, screenshots, benchmark results) only to substantiate that specific claim. Don't restate Summary. Mark N/A for changes with no external effect (pure refactor, docs).
    - For a bug fix, the strongest proof is the test that fails on `main` and passes on the branch: name it and show the assertion that pins the bug in a short snippet. That is evidence for the specific fix, not a test recap (rule 6), so never paste a full run log or "all tests pass".
 8. Merge risk section: one line with reversibility (two-way or one-way door) and a one-word blast radius, never omitted (docs-only is "Two-way door · Blast radius: docs"). A PR labeled `migration` is a one-way door by default (the label means irreversible in prod) and must say how to recover; a PR labeled `config` names any manual step the deploy depends on (a secret to set, a cron that changes schedule). Add ramification bullets only for real, specific risks, not a generic list.
@@ -64,7 +63,7 @@ If the branch shows no sign of `implement`'s isolated review (no `.agents/handof
 ## Common mistakes
 
 - Running `gh pr create` on a branch that already has an open PR, or from an unpushed branch.
-- Opening with a leftover `.only(`, `debugger` or stray file in the diff.
+- Opening with a leftover `console.log` or stray file in the diff.
 - Leaving an accepted split only in chat: a later session can't see it. Each concern gets its own branch (and issue) before this session ends.
 - Checking "added tests" without having run them.
 - Restating the diff instead of the _why_ in the Summary.

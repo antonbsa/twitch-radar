@@ -29,4 +29,4 @@ Pass `overrides` at login to set up the case before emitting the event. Keys are
 
 - Symptom: `go_live` on a channel returns `notified: false` right after a previous event. Why it slips: the cooldown is keyed by broadcaster, so every channel needs its own first event. Verify by repeating the event on an untouched `sbx_bc_*` channel that has a matching preference.
 - Symptom: Sync follows pulls real follows or errors. Why it slips: the worker was started with `npm run dev`. Verify the process was launched through `dev:sandbox`.
-- Push reaches the browser only after push is enabled for that session in the app (Account); iOS needs the installed PWA through the tunnel (root `AGENTS.md`, "iOS PWA Is The Primary Platform").
+- Push reaches the browser only after push is enabled for that session in the app (Account); iOS needs the installed PWA through the tunnel.

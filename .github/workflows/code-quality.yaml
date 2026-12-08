@@ -61,6 +61,18 @@ jobs:
       - name: Run i18n catalog check
         run: npm run check-i18n
 
+  web-components-check:
+    name: Web Component Placement Check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Run web component placement check
+        run: npm run check-web-components
+
   db-check:
     name: D1 Migration Check
     runs-on: ubuntu-24.04
