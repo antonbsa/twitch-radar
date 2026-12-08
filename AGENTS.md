@@ -38,7 +38,7 @@ Before finishing a follow-up to work in progress (chat fix, review comment appli
 
 ## Commits
 
-- Type by what changed: `feat:` runtime behavior, `fix:` bug fix, `docs:` docs/agent instructions, `test:` test-only, `chore:` tooling/deps/formatting or docs mixed with tooling, `refactor:` no behavior change. Imperative subject that stands alone in `git log --oneline`.
+- Type by what changed: `feat:` runtime behavior, `fix:` bug fix, `perf:` faster or cheaper with the same behavior, `refactor:` no behavior change, `test:` test-only, `docs:` docs/agent instructions, `ci:` GitHub workflows only, `chore:` tooling/deps/formatting or docs mixed with tooling. Imperative subject that stands alone in `git log --oneline`.
 - Body is optional: 1–4 `- ` bullets, one line each, saying why or what's non-obvious (constraint, rejected alternative, side effect), never a file-by-file how.
 - Context with a home elsewhere stays there; the branch's first commit points to it in a footer (`Refs: #73, ADR 0049`).
 - Merge commits: subject only, plus one bullet if resolving conflicts required a non-obvious choice.

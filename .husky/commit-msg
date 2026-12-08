@@ -9,8 +9,8 @@ subject=$(grep -v '^#' "$1" | head -n 1)
 case "$subject" in
   "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
 esac
-if ! printf '%s' "$subject" | grep -qE '^(feat|fix|docs|test|chore|refactor)(\([a-z0-9-]+\))?!?: [^ ].*[^.]$'; then
-  echo "commit-msg: subject must be '<feat|fix|docs|test|chore|refactor>[!]: <imperative summary>' with no trailing period (AGENTS.md \"Commits\"): $subject" >&2
+if ! printf '%s' "$subject" | grep -qE '^(feat|fix|perf|refactor|test|docs|ci|chore)(\([a-z0-9-]+\))?!?: [^ ].*[^.]$'; then
+  echo "commit-msg: subject must be '<feat|fix|perf|refactor|test|docs|ci|chore>[!]: <imperative summary>' with no trailing period (AGENTS.md \"Commits\"): $subject" >&2
   exit 1
 fi
 if [ "${#subject}" -gt 72 ]; then
