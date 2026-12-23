@@ -39,3 +39,12 @@ Test/dev-only code (the existing test seam and the new sandbox) is excluded from
 - A TypeScript ambient declaration for `__NON_PRODUCTION_FEATURES__` is needed (e.g. in `apps/api/src/types.ts` or a dedicated `globals.d.ts`) so the constant type-checks; `wrangler dev`/`deploy`'s `define` substitution supplies the value at build time.
 - Any local `wrangler dev` invocation not going through `apps/api/wrangler.jsonc`'s configured environments (there are none today — both `infra/scripts/dev/api-dev.mjs` and both test tiers' `global-setup.ts` invoke plain `wrangler dev` against the top-level config) needs the top-level `define` to default to `true`, which is what point 1 above specifies.
 - Future test/dev-only code additions have one documented answer for "how do I keep this out of production" — guard it with `__NON_PRODUCTION_FEATURES__`, not a new bespoke env check.
+
+## Amendment: the test seam stays out of preview too
+
+Points 1 and 2 kept the test seam in preview, a public deploy where `/seed` forges a session for any `userId` and `/reset` can wipe the database, both without a credential. Nothing uses it there: both test tiers and `mock-eventsub.mjs` run against local dev, and manual or agent testing in preview goes through the sandbox.
+
+- **Two constants.** `__TEST_SEAM__` guards the test seam and is `true` only at the top level (local dev and tests). `__NON_PRODUCTION_FEATURES__` keeps guarding the sandbox and stays `true` in preview, since a persona login can only produce a fixed identity ([ADR 0046](0046-sandbox-personas-for-dev-and-preview.md)).
+- **Choosing one.** Code that accepts arbitrary payloads or forges state goes behind `__TEST_SEAM__`; code safe for anyone to reach in preview goes behind `__NON_PRODUCTION_FEATURES__`.
+- **Checked in CI.** `npm run check-production-bundle` also builds the preview API bundle and fails if it contains test-seam code.
+- **Rejected: a shared secret in preview.** It would add a credential to manage for routes no one calls there.

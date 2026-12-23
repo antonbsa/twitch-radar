@@ -102,7 +102,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Check production bundles exclude test-seam and sandbox code
+      - name: Check deployed bundles exclude test-seam and sandbox code
         run: npm run check-production-bundle
 
   docs-check:

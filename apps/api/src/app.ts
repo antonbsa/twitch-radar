@@ -132,16 +132,18 @@ export function buildApp(): Hono<HonoEnv> {
 
   app.route("/api", api)
 
-  // Test-seam routes are compiled out of the production bundle (ADR 0045):
+  // Test-seam routes are compiled out of every deployed bundle (ADR 0045):
   // there is no per-request guard to bypass because the code isn't there.
-  if (__NON_PRODUCTION_FEATURES__) {
+  if (__TEST_SEAM__) {
     const testSeam = new Hono<HonoEnv>()
     testSeam.post("/reset", handleTestReset)
     testSeam.post("/seed", handleTestSeed)
     testSeam.post("/inspect", handleTestInspect)
     app.route("/api/__test__", testSeam)
+  }
 
-    // Persona login and fake Twitch for dev/preview (ADR 0046); same exclusion as the seam.
+  // Persona login and fake Twitch for dev/preview (ADR 0046), compiled out of production.
+  if (__NON_PRODUCTION_FEATURES__) {
     const sandbox = new Hono<HonoEnv>()
     sandbox.post("/login", handleSandboxLogin)
     sandbox.route("/helix", buildHelixRouter())

@@ -5,10 +5,13 @@
   // AsyncLocalStorage for @sentry/cloudflare and the per-invocation failure
   // buffer in lib/alerting.ts (ADR 0047). Worker-wide, inherited by every env.
   "compatibility_flags": ["nodejs_compat"],
-  // Build-time constant (ADR 0045): esbuild folds `if (__NON_PRODUCTION_FEATURES__)`
-  // so test-seam and sandbox code is absent from the production bundle. `define`
-  // isn't inherited by named environments, so each one sets it explicitly.
-  "define": { "__NON_PRODUCTION_FEATURES__": "true" },
+  // Build-time constants (ADR 0045): esbuild folds the `if` on each, so sandbox
+  // code is absent from production and test-seam code from every deployed bundle.
+  // `define` isn't inherited by named environments, so each one sets both.
+  "define": {
+    "__NON_PRODUCTION_FEATURES__": "true",
+    "__TEST_SEAM__": "true"
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -74,7 +77,10 @@
   // are inherited).
   "env": {
     "production": {
-      "define": { "__NON_PRODUCTION_FEATURES__": "false" },
+      "define": {
+        "__NON_PRODUCTION_FEATURES__": "false",
+        "__TEST_SEAM__": "false"
+      },
       // Without this, Wrangler defaults to "<name>-production"
       // (`twitch-radar-api-production`), since it suffixes the
       // top-level `name` with the environment name. Set explicitly to
@@ -178,12 +184,14 @@
     // account-global, so they can't share production's) and its own
     // secrets, so it exercises the real deploy path (including EventSub
     // webhooks) without touching production data or users.
-    // `mock-eventsub` only disables itself when ENVIRONMENT ===
-    // "production", so it also works here for testing the full
-    // notification pipeline without a real Twitch event.
+    // `mock-eventsub` doesn't work here (it needs the test seam): use the
+    // `/sandbox` page to force an event.
     "preview": {
       "name": "twitch-radar-preview",
-      "define": { "__NON_PRODUCTION_FEATURES__": "true" },
+      "define": {
+        "__NON_PRODUCTION_FEATURES__": "true",
+        "__TEST_SEAM__": "false"
+      },
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1

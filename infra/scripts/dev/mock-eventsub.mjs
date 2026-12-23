@@ -5,8 +5,8 @@
 // signature (ADR 0032), not that Twitch itself sent the request, so a
 // correctly-signed forged request is indistinguishable to the worker.
 //
-// Only works on non-production builds (the test seam this script also calls is
-// compiled out of production, ADR 0045).
+// Only works against local dev (the test seam this script also calls is
+// compiled out of preview and production, ADR 0045).
 //
 // Not redundant with the sandbox's `POST /api/__sandbox__/events` (ADR 0046):
 // this script exists to exercise the real HMAC-verified webhook path, so it

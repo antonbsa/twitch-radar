@@ -5,7 +5,7 @@
 - Mock Twitch handlers (`onStreams`, `onFollowedStreams`, `onPush`, ...) are methods on the orchestrator in `setup/orchestrator.ts`; a new Twitch endpoint gets a handler there, not a new server.
 - Read a response body through `expectConforms` / `expectApiError` from `setup/contract.ts` wherever the route has a contract (ADR 0067), not through an `as { ... }` cast.
 - `contract-coverage.test.ts` loads `buildApp()` under Node with `__NON_PRODUCTION_FEATURES__` set to `false`, so a Workers-only global used at import time in `app.ts`'s graph makes it fail to load.
-- Test data goes in through the test seam: `tests/shared/seam-client.ts` calls `apps/api/src/http/test-seam/{seed,reset,inspect}.ts`, compiled out of production builds (ADR 0045).
+- Test data goes in through the test seam: `tests/shared/seam-client.ts` calls `apps/api/src/http/test-seam/{seed,reset,inspect}.ts`, compiled out of preview and production builds (ADR 0045).
 
 ## Seeding a new field or record kind
 
