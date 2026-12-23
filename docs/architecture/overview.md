@@ -165,7 +165,7 @@ The controls live in the subsystem pages; this is the map of them.
 - **Stored credentials.** Twitch tokens are encrypted with AES-256-GCM in D1; a dead refresh token is flagged instead of retried forever ([ADR 0018](../decisions/0018-aes-gcm-token-encryption.md)).
 - **Webhook.** Authenticated by an HMAC over the raw body, compared in constant time, with a ten-minute replay window ([monitoring](monitoring.md), [ADR 0032](../decisions/0032-eventsub-webhook-verification-and-queueing.md)). Subscriptions are only touched when their callback URL is this deployment's own, since environments share one Twitch application.
 - **Push.** Payloads are end-to-end encrypted to the device and signed with per-environment VAPID keys ([notification delivery](notification-delivery.md), [ADR 0035](../decisions/0035-web-push-via-webcrypto.md)).
-- **Attack surface.** The test and sandbox routes are compiled out of the production bundle, and a check verifies it ([testing](testing.md), [ADR 0046](../decisions/0046-sandbox-personas-for-dev-and-preview.md)).
+- **Attack surface.** The test routes are compiled out of every deployed bundle and the sandbox routes out of production, and a check verifies both ([testing](testing.md), [ADR 0046](../decisions/0046-sandbox-personas-for-dev-and-preview.md)).
 - **Tokens never reach the browser.** The client calls only this API; every Twitch call is made server-side.
 
 ## Recovery

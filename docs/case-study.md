@@ -70,7 +70,7 @@ The process is as much a part of what the repository shows as the product ([engi
 - **Decisions are written down.** One ADR per accepted decision, and technical notes for research that changed nothing, including designs that were tried and dropped.
 - **Work starts from a spec-shaped issue** and ships as a pull request reviewed together with its tests, migrations and docs. Before the pull request, fresh subagents that see only the diff, the issue and the project rules review it ([ADR 0066](decisions/0066-isolated-pre-pr-review-by-fresh-subagents.md)).
 - **Coding agents follow written conventions**: nested `AGENTS.md` files, role-scoped subagents, skills for recurring procedures, and hooks that enforce the rules agents must not break.
-- **Three test tiers and static checks in CI**, plus a sandbox in development and preview where fictional personas let anyone use the app without a Twitch account. Test and sandbox code is compiled out of the production build, and a check verifies it ([ADR 0045](decisions/0045-build-time-exclusion-of-non-production-test-code.md)).
+- **Three test tiers and static checks in CI**, plus a sandbox in development and preview where fictional personas let anyone use the app without a Twitch account. Test code is compiled out of every deployed build and sandbox code out of production, and a check verifies both ([ADR 0045](decisions/0045-build-time-exclusion-of-non-production-test-code.md)).
 - **Merging deploys to preview; production ships only when a release is published**, after the whole suite runs again on the release tag ([deploy and release](architecture/deploy-and-release.md), [ADR 0041](decisions/0041-release-gated-production-deploys.md)).
 
 ## Limits

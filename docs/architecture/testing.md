@@ -48,7 +48,7 @@ Three things make sign-in, secrets and external systems testable without weakeni
 - **Placeholder secrets, checked only in dev.** The committed dev env file ships placeholders for the Twitch secret and the VAPID keys, which are valid in shape, so the Worker's env validation cannot tell them from real ones. Rejecting them there would fail every request in both test tiers, which boot with only that file and never do a real sign-in. The check lives in the local dev launcher instead, which refuses to start while a placeholder remains; the test setups pass throwaway values for the few variables their scenarios use.
 - **Real crypto, throwaway keys.** The push path is exercised end to end with real VAPID keys generated per run and valid subscription keys. The mock verifies delivery mechanics; whether a real push service can decrypt the payload is confirmed by hand on devices ([ADR 0035](../decisions/0035-web-push-via-webcrypto.md)).
 
-Test and sandbox code is compiled out of the production bundle by a build-time constant, not gated at request time, so there is nothing in production to bypass. A check on the built bundle verifies it ([ADR 0045](../decisions/0045-build-time-exclusion-of-non-production-test-code.md)).
+Test and sandbox code is compiled out by build-time constants, not gated at request time, so there is nothing deployed to bypass: the test seam exists only in local development and tests, the sandbox also in preview, and production has neither. A check on the built bundles verifies it ([ADR 0045](../decisions/0045-build-time-exclusion-of-non-production-test-code.md)).
 
 ## The Sandbox
 

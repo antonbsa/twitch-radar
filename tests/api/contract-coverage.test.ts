@@ -1,9 +1,12 @@
 import { expect, test } from "vitest"
 
-// `app.ts` reads this build-time constant (ADR 0045); `false` keeps the
+// `app.ts` reads these build-time constants (ADR 0045); `false` keeps the
 // test-seam and sandbox routes out of the route list, which is what the guard
 // wants to exclude anyway.
-Object.assign(globalThis, { __NON_PRODUCTION_FEATURES__: false })
+Object.assign(globalThis, {
+  __NON_PRODUCTION_FEATURES__: false,
+  __TEST_SEAM__: false,
+})
 
 test("every route has a response contract entry and every entry has a route", async () => {
   const { buildApp } = await import("../../apps/api/src/app")
