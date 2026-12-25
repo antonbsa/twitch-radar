@@ -86,6 +86,7 @@ Fallback values that were previously baked-in English sentences (`"A channel you
 
 ## Consequences
 
+- The catalog is fetched at runtime, so it fails together with `GET /api/me` when offline. The session-unknown screen (ADR 0024) falls back to hardcoded English for its two strings when the catalog has no entry, the same last-resort precedent as the service worker's push fallback. When `/me` later resolves after a failure, the provider reloads the current language's catalog (`loadCatalog` caches only successes), so a language that had fallen back to `en` recovers without a reload.
 - Adding a UI string or a notification message means adding one key to all three `apps/web/public/locales/*.json` files — a missing key degrades to showing the raw key (UI) or the hardcoded English fallback (notification), never a crash.
 - The API stays language-agnostic: it never imports or embeds translated text, only semantic keys, params, and the recipient's language tag.
 - The service worker's push handler goes from synchronous to `async` (an extra `fetch` before `showNotification`), adding one network round-trip to notification display latency — accepted at MVP; caching the fetched catalog in the Cache Storage API is a follow-up if this proves slow in practice.

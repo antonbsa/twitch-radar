@@ -25,6 +25,8 @@ Route composition:
 
 Both guards read `isLoading`/`isAuthenticated` from `AuthContext` and render a full-screen loader until the initial `GET /api/me` resolves, avoiding a flash-redirect.
 
+A `/me` failure other than 401 (offline, server error) leaves the session unknown: both guards then render a full-screen retry state instead of redirecting, since the cookie may still be valid. Only a 401 means signed out. The context refetches on the `online` event and on returning to the foreground while no user is loaded and the session is loading or unknown.
+
 ## Consequences
 
 - No server-side rendering or route loaders/actions are used; all data fetching happens in components/hooks.

@@ -21,7 +21,7 @@ The visual reference is Twitch's own channel sidebar: compact rows, live channel
 
 The server owns all data; the client keeps a cache of it ([ADR 0023](../decisions/0023-use-tanstack-query-for-server-state.md)). Reads are queries, writes are mutations that update or invalidate the cached query they affect. Retries cover network errors and 5xx only: a 4xx won't succeed on a second try, so it surfaces at once.
 
-The current user is loaded once and held in an auth context. A dead Twitch grant shows up there as the reconnect state, and writes go through a wrapper that flips it when the API reports one, so the app asks the person to sign in again instead of failing silently ([auth](auth.md)). Language is guessed locally before the user is known and replaced by the account's stored preference once it arrives ([ADR 0044](../decisions/0044-i18n-key-based-catalog-and-language-preference.md)).
+The current user is loaded on start and held in an auth context. Only a 401 from that load means signed out; any other failure (offline, server error) shows a retry screen instead of the login page, and the load runs again by itself when the network or the app comes back. A dead Twitch grant shows up there as the reconnect state, and writes go through a wrapper that flips it when the API reports one, so the app asks the person to sign in again instead of failing silently ([auth](auth.md)). Language is guessed locally before the user is known and replaced by the account's stored preference once it arrives ([ADR 0044](../decisions/0044-i18n-key-based-catalog-and-language-preference.md)).
 
 ## Keeping The List Fresh
 
