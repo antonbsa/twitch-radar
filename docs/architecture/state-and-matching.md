@@ -49,7 +49,7 @@ What survives gets a pending delivery row and a job on the notifications queue (
 
 ## Why Layered Replay Safety
 
-Each stage may over-produce, and the next one absorbs it: the message id guards state processing, the delivery's unique key (user, broadcaster, category, trigger, stream) guards staging, and the sender only acts on a delivery that is still pending. A redelivered message returns its existing change record, so matching re-runs after a crash between processing and enqueue, and any delivery still pending is enqueued again. The cost of that robustness is occasional redundant work; the benefit is that no crash point leads to a missed or doubled alert without another layer catching it.
+Each stage may over-produce, and the next one absorbs it: the message id guards state processing, the delivery's unique key (user, broadcaster, category, trigger, stream) guards staging, and the sender claims a pending delivery before sending, so only one job acts on it. A redelivered message returns its existing change record, so matching re-runs after a crash between processing and enqueue, and any delivery still pending is enqueued again. The cost of that robustness is occasional redundant work; the benefit is that a crash before the claim is recovered by a retry, and one after it can miss an alert but never double it.
 
 ## Known Limits
 
