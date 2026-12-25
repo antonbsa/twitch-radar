@@ -22,7 +22,7 @@ flowchart LR
     P -->|"404 / 410"| Revoke["revoke subscription"]
 ```
 
-Staging and sending are separate so each can fail and replay on its own ([ADR 0034](../decisions/0034-notification-matching-and-delivery-pipeline.md)). The matcher writes a pending delivery and enqueues a job carrying the payload. The sender acts only on pending deliveries, so a duplicate job does nothing, and resolves the row to a terminal status. Every notification decision therefore leaves exactly one delivery row, and "did the notification go out" is one table. A user whose devices were all revoked still accrues skipped rows, which keeps the audit trail without send attempts.
+Staging and sending are separate so each can fail and replay on its own ([ADR 0034](../decisions/0034-notification-matching-and-delivery-pipeline.md)). The matcher writes a pending delivery and enqueues a job carrying the payload. The sender first claims the delivery by moving it from pending to sending in one conditional write, and only the job that wins the claim proceeds, so a duplicate or concurrent job does nothing; it then resolves the row to a terminal status. A row whose outcome write failed, whose worker died or whose claim response was lost stays in sending and is never re-sent, so a crash after the claim can miss an alert but never double it. Every notification decision therefore leaves exactly one delivery row, and "did the notification go out" is one table. A user whose devices were all revoked still accrues skipped rows, which keeps the audit trail without send attempts.
 
 A push that the push service reports as gone (404 or 410) revokes that subscription, so dead devices drop out on their own.
 
@@ -31,7 +31,7 @@ A push that the push service reports as gone (404 or 410) revokes that subscript
 The Worker implements Web Push directly on WebCrypto: VAPID authorization and payload encryption, with no dependency ([ADR 0035](../decisions/0035-web-push-via-webcrypto.md)). Two properties are deliberate:
 
 - **Expiry.** Each push asks the push service to hold it for an hour at most. An hour-old category alert is stale, and delivering it later would only confuse.
-- **No automatic retries.** A late alert is worse than a missed one, and retrying after a partial multi-device success would double-notify the devices that already got it. Queue-level retries exist only for infrastructure errors, before any send outcome is recorded; they back off from 15 seconds to a 5 minute cap over six retries, so a short D1 outage is ridden out instead of dropping the message.
+- **No automatic retries.** A late alert is worse than a missed one, and retrying after a partial multi-device success would double-notify the devices that already got it. Queue-level retries exist only for infrastructure errors, before the delivery is claimed; they back off from 15 seconds to a 5 minute cap over six retries, so a short D1 outage is ridden out instead of dropping the message.
 
 A topic is set so a repeat push for the same broadcaster replaces an undelivered earlier one at the push service. Apple's push service rejects it, so it is omitted there. Snooze reminders use their own topic so they don't replace an alert.
 

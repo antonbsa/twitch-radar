@@ -22,7 +22,7 @@ export interface NotificationSnoozeRecord {
   broadcaster_user_id: string
   category_id: string
   fire_at: string
-  status: string
+  status: NotificationSnoozeStatus
   created_at: string
 }
 
@@ -35,7 +35,7 @@ function toRecord(
     broadcaster_user_id: row.broadcasterUserId,
     category_id: row.categoryId,
     fire_at: row.fireAt,
-    status: row.status,
+    status: row.status as NotificationSnoozeStatus,
     created_at: row.createdAt,
   }
 }

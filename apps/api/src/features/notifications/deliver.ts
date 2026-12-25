@@ -8,8 +8,10 @@ import { sendWebPush } from "../push/web-push"
 /**
  * Sends one staged delivery (ADR 0034): pushes the payload to every active
  * subscription the user has and resolves the delivery row to a terminal
- * status. Only `pending` deliveries send — a duplicate or replayed job
- * no-ops, which is what makes the enqueue side safe to over-produce.
+ * status. The delivery is claimed (`pending` → `sending`) before anything
+ * goes out and only the job that wins the claim proceeds, so a duplicate,
+ * replayed or concurrent job no-ops and the enqueue side is safe to
+ * over-produce.
  *
  * Send outcomes (ADR 0035):
  * - any subscription accepted → `sent` (records the first accepting one).
@@ -18,25 +20,52 @@ import { sendWebPush } from "../push/web-push"
  * - no active subscriptions at all → `skipped`.
  * There is no automatic retry: a category alert delivered late is worse
  * than one missed, and retrying after a partial success would double-notify.
- * For the same reason a D1 write that fails after the first send is logged
- * and swallowed, never thrown: the queue would retry the still-`pending`
- * delivery and push every device again.
+ * For the same reason a D1 write that fails after the claim is logged and
+ * swallowed, never thrown, and the row stays `sending`: nothing re-sends it.
  */
 export async function deliverNotification(
   db: Database,
   config: AppConfig,
   message: NotificationJobMessage,
 ): Promise<void> {
+  // Reads that can throw come before the claim, so a D1 error there leaves
+  // the delivery `pending` and the queue retry still safe.
   const delivery = await db.notificationDeliveries.findById(message.deliveryId)
-  if (!delivery || delivery.status !== "pending") return
+  if (!delivery) return
+  if (delivery.status === "sending") {
+    // Another job holds it (a concurrent duplicate) or a past one died after
+    // its claim; either way nothing is sent, so leave a trace for the latter.
+    logger.warn("Notification delivery already claimed, not sending", {
+      deliveryId: delivery.id,
+    })
+  }
+  if (delivery.status !== "pending") return
 
   const subscriptions = await db.pushSubscriptions.listActiveByUserId(
     message.userId,
   )
+
+  if (!(await db.notificationDeliveries.claimForSending(delivery.id))) return
+
+  // A write failing after the claim is logged and swallowed, never thrown.
+  const writeOutcome = async (write: () => Promise<void>): Promise<void> => {
+    try {
+      await write()
+    } catch (error) {
+      reportPostClaimFailure(
+        "Notification delivery status write failed",
+        error,
+        { deliveryId: delivery.id, userId: message.userId },
+      )
+    }
+  }
+
   if (subscriptions.length === 0) {
-    await db.notificationDeliveries.markSkipped(
-      delivery.id,
-      "no_active_push_subscriptions",
+    await writeOutcome(() =>
+      db.notificationDeliveries.markSkipped(
+        delivery.id,
+        "no_active_push_subscriptions",
+      ),
     )
     return
   }
@@ -68,7 +97,7 @@ export async function deliverNotification(
           status: result.status,
         })
       } catch (error) {
-        reportPostSendFailure("Push subscription revoke failed", error, {
+        reportPostClaimFailure("Push subscription revoke failed", error, {
           deliveryId: delivery.id,
           pushSubscriptionId: subscription.id,
         })
@@ -76,7 +105,7 @@ export async function deliverNotification(
     }
   }
 
-  try {
+  await writeOutcome(async () => {
     if (sentSubscriptionId) {
       await db.notificationDeliveries.markSent(
         delivery.id,
@@ -97,15 +126,10 @@ export async function deliverNotification(
       userId: message.userId,
       errors,
     })
-  } catch (error) {
-    reportPostSendFailure("Notification delivery status write failed", error, {
-      deliveryId: delivery.id,
-      userId: message.userId,
-    })
-  }
+  })
 }
 
-function reportPostSendFailure(
+function reportPostClaimFailure(
   message: string,
   error: unknown,
   fields: Record<string, unknown>,
