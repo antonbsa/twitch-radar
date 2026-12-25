@@ -31,6 +31,9 @@ interface LanguageContextValue {
   // Reconciles from the authoritative server value (GET /api/me) without
   // re-triggering a PATCH back to the server.
   adoptLanguage: (language: Language) => void
+  // Refetches the current language's catalog, for when it failed to load
+  // (offline) and the UI fell back to English or raw keys.
+  reloadCatalog: () => void
 }
 
 const LanguageContext = createContext<LanguageContextValue | undefined>(
@@ -40,6 +43,7 @@ const LanguageContext = createContext<LanguageContextValue | undefined>(
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(DEFAULT_LANGUAGE)
   const [catalog, setCatalog] = useState<Catalog>({})
+  const [catalogReloads, setCatalogReloads] = useState(0)
 
   useEffect(() => {
     setLanguageState(resolveInitialLanguage())
@@ -53,7 +57,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [language])
+  }, [language, catalogReloads])
+
+  const reloadCatalog = useCallback(() => setCatalogReloads((n) => n + 1), [])
 
   const adoptLanguage = useCallback((next: Language) => {
     setLanguageState((current) => (current === next ? current : next))
@@ -83,8 +89,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const tRaw = useCallback((key: string) => catalog[key] ?? key, [catalog])
 
   const value = useMemo<LanguageContextValue>(
-    () => ({ language, t, tRaw, setLanguage, adoptLanguage }),
-    [language, t, tRaw, setLanguage, adoptLanguage],
+    () => ({ language, t, tRaw, setLanguage, adoptLanguage, reloadCatalog }),
+    [language, t, tRaw, setLanguage, adoptLanguage, reloadCatalog],
   )
 
   return (

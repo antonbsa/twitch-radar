@@ -6,6 +6,8 @@
   "common.loading": "Carregando",
   "common.cancel": "Cancelar",
   "common.close": "Fechar",
+  "session.unknown_message": "Não foi possível conectar ao Twitch Radar. Verifique sua conexão e tente novamente.",
+  "session.retry": "Tentar novamente",
 
   "login.title": "Twitch Radar",
   "login.tagline": "Receba notificações quando os canais que você segue entrarem ao vivo nas categorias que você acompanha.",

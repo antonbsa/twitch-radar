@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Navigate } from "react-router"
 import { useAuth } from "@/context/auth-context"
+import { SessionUnknown } from "@/components/shell/session-unknown"
 import { FullScreenLoader } from "@/components/shell/full-screen-loader"
 
 interface AuthGateProps {
@@ -10,9 +11,11 @@ interface AuthGateProps {
 }
 
 export function AuthGate({ when, redirectTo, children }: AuthGateProps) {
-  const { isAuthenticated, isLoading } = useAuth()
+  const { isAuthenticated, isLoading, sessionUnknown } = useAuth()
 
   if (isLoading) return <FullScreenLoader />
+
+  if (sessionUnknown) return <SessionUnknown />
 
   const blocked = when === "authenticated" ? !isAuthenticated : isAuthenticated
   if (blocked) return <Navigate to={redirectTo} replace />

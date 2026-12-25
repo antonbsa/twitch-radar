@@ -6,6 +6,8 @@
   "common.loading": "Loading",
   "common.cancel": "Cancel",
   "common.close": "Close",
+  "session.unknown_message": "Could not reach Twitch Radar. Check your connection and try again.",
+  "session.retry": "Try again",
 
   "login.title": "Twitch Radar",
   "login.tagline": "Get notified when channels you follow go live in the categories you care about.",
