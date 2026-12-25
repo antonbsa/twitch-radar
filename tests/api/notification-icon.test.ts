@@ -147,12 +147,13 @@ describe("notification payload icon", () => {
   })
 })
 
-describe("deliverNotification post-send write failure", () => {
+describe("deliverNotification outcome write failure", () => {
   it("resolves instead of throwing so the queue does not re-push", async () => {
     vi.mocked(sendWebPush).mockResolvedValue({ ok: true, status: 201 })
     const db = {
       notificationDeliveries: {
         findById: vi.fn().mockResolvedValue({ id: "dlv_1", status: "pending" }),
+        claimForSending: vi.fn().mockResolvedValue(true),
         markSent: vi.fn().mockRejectedValue(new Error("D1 down")),
       },
       pushSubscriptions: {

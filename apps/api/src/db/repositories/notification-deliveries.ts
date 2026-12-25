@@ -9,9 +9,10 @@ import { notificationDeliveries } from "../schema"
 export type NotificationTriggerType =
   "stream_started_in_category" | "switched_into_category" | "snooze_reminder"
 
-// Lifecycle: pending → sent | failed | skipped (ADR 0034).
+// Lifecycle: pending → sending → sent | failed | skipped (ADR 0034). The
+// column is plain text, so `sending` exists only in this union.
 export type NotificationDeliveryStatus =
-  "pending" | "sent" | "failed" | "skipped"
+  "pending" | "sending" | "sent" | "failed" | "skipped"
 
 export interface InsertNotificationDeliveryInput {
   userId: string
@@ -32,7 +33,7 @@ export interface NotificationDeliveryRecord {
   trigger_type: string
   eventsub_message_id: string | null
   stream_id: string | null
-  status: string
+  status: NotificationDeliveryStatus
   error_message: string | null
   created_at: string
   sent_at: string | null
@@ -50,7 +51,7 @@ function toRecord(
     trigger_type: row.triggerType,
     eventsub_message_id: row.eventsubMessageId,
     stream_id: row.streamId,
-    status: row.status,
+    status: row.status as NotificationDeliveryStatus,
     error_message: row.errorMessage,
     created_at: row.createdAt,
     sent_at: row.sentAt,
@@ -219,6 +220,26 @@ export class NotificationDeliveriesRepository {
     return lastSentAt
   }
 
+  /**
+   * Moves a `pending` delivery to `sending`; false when another job already
+   * claimed it, so the caller must not send. A row left in `sending` is never
+   * retried: a missed alert beats a duplicated one (ADR 0034).
+   */
+  async claimForSending(id: string): Promise<boolean> {
+    const claimed = await this.db
+      .update(notificationDeliveries)
+      .set({ status: "sending" })
+      .where(
+        and(
+          eq(notificationDeliveries.id, id),
+          eq(notificationDeliveries.status, "pending"),
+        ),
+      )
+      .returning({ id: notificationDeliveries.id })
+      .all()
+    return claimed.length > 0
+  }
+
   async markSent(
     id: string,
     pushSubscriptionId: string,
@@ -227,7 +248,7 @@ export class NotificationDeliveriesRepository {
     await this.db
       .update(notificationDeliveries)
       .set({ status: "sent", pushSubscriptionId, sentAt: now })
-      .where(eq(notificationDeliveries.id, id))
+      .where(this.whereSending(id))
       .run()
   }
 
@@ -235,7 +256,7 @@ export class NotificationDeliveriesRepository {
     await this.db
       .update(notificationDeliveries)
       .set({ status: "failed", errorMessage })
-      .where(eq(notificationDeliveries.id, id))
+      .where(this.whereSending(id))
       .run()
   }
 
@@ -244,8 +265,16 @@ export class NotificationDeliveriesRepository {
     await this.db
       .update(notificationDeliveries)
       .set({ status: "skipped", errorMessage: reason })
-      .where(eq(notificationDeliveries.id, id))
+      .where(this.whereSending(id))
       .run()
+  }
+
+  /** Outcomes apply only to a claimed delivery, never to one already resolved. */
+  private whereSending(id: string) {
+    return and(
+      eq(notificationDeliveries.id, id),
+      eq(notificationDeliveries.status, "sending"),
+    )
   }
 
   async findByBroadcasterUserIds(

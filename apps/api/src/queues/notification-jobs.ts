@@ -20,10 +20,10 @@ export async function consumeNotificationJobs(
       )
       message.ack()
     } catch (error) {
-      // Send outcomes and post-send D1 writes never throw
-      // (deliverNotification resolves or logs them) — a throw here happened
-      // before any send, so a retry against the still-pending delivery is
-      // safe (ADR 0034).
+      // Send outcomes and D1 writes after the claim never throw
+      // (deliverNotification resolves or logs them) — a throw here means
+      // nothing was sent, and the retry sends only if the row is still
+      // pending (a claim that committed with a lost response no-ops).
       logger.error("Notification job failed", {
         deliveryId: (message.body as NotificationJobMessage).deliveryId,
         ...serializeError(error),
