@@ -946,17 +946,57 @@ describe("Alerts view", () => {
       name: "Pause all notifications",
     })
     await expectVisible(toggle)
+    expect(await toggle.getAttribute("aria-checked")).toBe("false")
     expect(await page.getByTestId("pause-description").count()).toBe(0)
 
     await toggle.click()
     await expectVisible(page.getByTestId("pause-description"))
+    expect(await toggle.getAttribute("aria-checked")).toBe("true")
 
     // The paused state is persisted, not just local: it survives a reload.
     await page.reload()
     await expectVisible(page.getByTestId("pause-description"))
 
-    await page.getByRole("switch", { name: "Pause all notifications" }).click()
+    // The strip's own button resumes.
+    await page
+      .getByTestId("pause-strip")
+      .getByRole("button", { name: "Resume" })
+      .click()
     await expectHidden(page.getByTestId("pause-description"))
+  })
+
+  it("should dock the pause strip above the tab bar without moving the list", async ({
+    authenticatedSession,
+  }) => {
+    const { page } = authenticatedSession
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { channel: [], global: [] } }),
+      }),
+    )
+    await page.goto(`${WEB_URL}/alerts`)
+    // Short content: the strip must still reach the tab bar.
+    const heading = page.getByRole("heading", { name: "Per channel" })
+    await expectVisible(heading)
+    const before = await heading.boundingBox()
+
+    await page.getByRole("switch", { name: "Pause all notifications" }).click()
+    const strip = page.getByTestId("pause-strip")
+    await expectVisible(strip)
+
+    const after = await heading.boundingBox()
+    expect(after?.y).toBe(before?.y)
+    const stripBox = await strip.boundingBox()
+    const navBox = await page.locator("nav").boundingBox()
+    expect((stripBox?.y ?? 0) + (stripBox?.height ?? 0)).toBeCloseTo(
+      navBox?.y ?? -1,
+      0,
+    )
+
+    await strip.getByRole("button", { name: "Resume" }).click()
+    await expectHidden(strip)
   })
 
   it("should mute a channel from its detail modal and unmute it from the Alerts page", async ({

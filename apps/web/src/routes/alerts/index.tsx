@@ -10,7 +10,10 @@ import { ChannelAlertsCard } from "@/routes/alerts/components/channel-alerts-car
 import { ChannelRowSkeleton } from "@/components/channel-row-skeleton"
 import { ChannelPreferencesDialog } from "@/components/channel-preferences-dialog"
 import { MutedChannelsSection } from "@/routes/alerts/components/muted-channels-section"
-import { PauseNotificationsControl } from "@/routes/alerts/components/pause-notifications-control"
+import {
+  PauseButton,
+  PauseStrip,
+} from "@/routes/alerts/components/pause-notifications-control"
 import { GlobalExclusionsDialog } from "@/routes/alerts/components/global-exclusions-dialog"
 import { GlobalAlertsCard } from "@/routes/alerts/components/global-alerts-card"
 import { SearchField } from "@/components/search-field"
@@ -91,123 +94,129 @@ export function AlertsPage() {
   }
 
   return (
-    <div className="pb-4">
-      <PageHeader title={t("alerts.title")} />
+    // The pause strip is this column's last child, so a short page still
+    // docks it above the tab bar.
+    <div className="flex min-h-full flex-col">
+      <div className="flex-1 pb-4">
+        <PageHeader title={t("alerts.title")} actions={<PauseButton />} />
 
-      <PauseNotificationsControl />
-
-      <h2 className="px-4 pt-1 pb-2 text-base font-semibold text-muted-foreground">
-        {t("alerts.global_title")}
-      </h2>
-
-      <AsyncSection
-        isLoading={isLoading}
-        isError={isError}
-        skeleton={
-          <div className="px-4">
-            <Skeleton className="h-20 w-full" />
-          </div>
-        }
-        errorMessage={t("alerts.load_error")}
-      >
-        <GlobalAlertsCard
-          preferences={globalPreferences}
-          onAdd={() => setAddGlobalOpen(true)}
-          onRemove={(pref) =>
-            removeGlobalPreference.mutate({
-              id: pref.id,
-              categoryName: pref.category_name,
-            })
-          }
-          onEditExclusions={(pref) => setExclusionsPreferenceId(pref.id)}
-          armedChipId={armedChipId}
-          onArmChip={armChip}
-        />
-      </AsyncSection>
-
-      <div className="flex items-center justify-between gap-2 px-4 pt-6 pb-2">
-        <h2 className="text-base font-semibold text-muted-foreground">
-          {t("alerts.per_channel_title")}
+        <h2 className="px-4 pt-1 pb-2 text-base font-semibold text-muted-foreground">
+          {t("alerts.global_title")}
         </h2>
 
-        <div className="flex items-center gap-2">
-          {channelSectionReady && groups.length > 0 && (
-            <SearchField
-              value={channelSearch}
-              onChange={setChannelSearch}
-              placeholder={t("alerts.channel_search_placeholder")}
-              ariaLabel={t("alerts.channel_search_aria")}
-              clearLabel={t("alerts.clear_channel_search_aria")}
-              // Fixed width rather than flex-1: this row doesn't need the
-              // search to claim the whole line.
-              className="w-36 sm:w-48"
-            />
-          )}
-
-          {channelSectionReady && (
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setAddChannelOpen(true)}
-              aria-label={t("alerts.add_channel")}
-              className="shrink-0"
-            >
-              <Plus className="size-5" />
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {channelSectionLoading &&
-        [0, 1].map((i) => (
-          <div
-            key={i}
-            className="mx-4 mb-2 rounded-lg border border-border bg-card"
-          >
-            <ChannelRowSkeleton />
-          </div>
-        ))}
-
-      {!channelSectionLoading &&
-        channelSectionError &&
-        !reconnectRequired &&
-        !isError && (
-          <p className="px-4 py-6 text-sm text-muted-foreground">
-            {t("alerts.load_error")}
-          </p>
-        )}
-
-      {channelSectionReady && groups.length === 0 && (
-        <p className="px-4 py-6 text-sm text-muted-foreground">
-          {t("alerts.channel_empty")}
-        </p>
-      )}
-
-      {channelSectionReady &&
-        groups.length > 0 &&
-        filteredGroups.length === 0 && (
-          <p className="px-4 py-6 text-sm text-muted-foreground">
-            {t("alerts.no_channel_matches")}
-          </p>
-        )}
-
-      {channelSectionReady &&
-        filteredGroups.map((group) => (
-          <ChannelAlertsCard
-            key={group.broadcasterUserId}
-            group={group}
-            onAdd={openChannelSheet}
-            onRemove={(category) =>
-              removeChannelPreference.mutate({
-                id: category.preferenceId,
-                channelName: group.displayName,
-                categoryName: category.categoryName,
+        <AsyncSection
+          isLoading={isLoading}
+          isError={isError}
+          skeleton={
+            <div className="px-4">
+              <Skeleton className="h-20 w-full" />
+            </div>
+          }
+          errorMessage={t("alerts.load_error")}
+        >
+          <GlobalAlertsCard
+            preferences={globalPreferences}
+            onAdd={() => setAddGlobalOpen(true)}
+            onRemove={(pref) =>
+              removeGlobalPreference.mutate({
+                id: pref.id,
+                categoryName: pref.category_name,
               })
             }
+            onEditExclusions={(pref) => setExclusionsPreferenceId(pref.id)}
             armedChipId={armedChipId}
             onArmChip={armChip}
           />
-        ))}
+        </AsyncSection>
+
+        <div className="flex items-center justify-between gap-2 px-4 pt-6 pb-2">
+          <h2 className="text-base font-semibold text-muted-foreground">
+            {t("alerts.per_channel_title")}
+          </h2>
+
+          <div className="flex items-center gap-2">
+            {channelSectionReady && groups.length > 0 && (
+              <SearchField
+                value={channelSearch}
+                onChange={setChannelSearch}
+                placeholder={t("alerts.channel_search_placeholder")}
+                ariaLabel={t("alerts.channel_search_aria")}
+                clearLabel={t("alerts.clear_channel_search_aria")}
+                // Fixed width rather than flex-1: this row doesn't need the
+                // search to claim the whole line.
+                className="w-36 sm:w-48"
+              />
+            )}
+
+            {channelSectionReady && (
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setAddChannelOpen(true)}
+                aria-label={t("alerts.add_channel")}
+                className="shrink-0"
+              >
+                <Plus className="size-5" />
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {channelSectionLoading &&
+          [0, 1].map((i) => (
+            <div
+              key={i}
+              className="mx-4 mb-2 rounded-lg border border-border bg-card"
+            >
+              <ChannelRowSkeleton />
+            </div>
+          ))}
+
+        {!channelSectionLoading &&
+          channelSectionError &&
+          !reconnectRequired &&
+          !isError && (
+            <p className="px-4 py-6 text-sm text-muted-foreground">
+              {t("alerts.load_error")}
+            </p>
+          )}
+
+        {channelSectionReady && groups.length === 0 && (
+          <p className="px-4 py-6 text-sm text-muted-foreground">
+            {t("alerts.channel_empty")}
+          </p>
+        )}
+
+        {channelSectionReady &&
+          groups.length > 0 &&
+          filteredGroups.length === 0 && (
+            <p className="px-4 py-6 text-sm text-muted-foreground">
+              {t("alerts.no_channel_matches")}
+            </p>
+          )}
+
+        {channelSectionReady &&
+          filteredGroups.map((group) => (
+            <ChannelAlertsCard
+              key={group.broadcasterUserId}
+              group={group}
+              onAdd={openChannelSheet}
+              onRemove={(category) =>
+                removeChannelPreference.mutate({
+                  id: category.preferenceId,
+                  channelName: group.displayName,
+                  categoryName: category.categoryName,
+                })
+              }
+              armedChipId={armedChipId}
+              onArmChip={armChip}
+            />
+          ))}
+
+        <MutedChannelsSection channels={channels ?? []} />
+      </div>
+
+      <PauseStrip />
 
       <GlobalExclusionsDialog
         // Looked up by id so the open dialog follows the refreshed preference.
@@ -221,8 +230,6 @@ export function AlertsPage() {
         }}
         channels={channels ?? []}
       />
-
-      <MutedChannelsSection channels={channels ?? []} />
 
       <AddGlobalCategoryDialog
         open={addGlobalOpen}
