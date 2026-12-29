@@ -1,7 +1,9 @@
 import { useState } from "react"
-import { PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 import { AddChannelDialog } from "@/routes/alerts/components/add-channel-dialog"
+import { SectionHeading } from "@/routes/alerts/components/section-heading"
+import { ChannelAvatar } from "@/components/channel-avatar"
+import { ROW_GRID, RowList, RowText } from "@/components/list-rows"
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/context/language-context"
 import {
@@ -24,64 +26,58 @@ export function MutedChannelsSection({ channels }: MutedChannelsSectionProps) {
   const [addOpen, setAddOpen] = useState(false)
   const mutedIds = new Set((mutes ?? []).map((m) => m.broadcaster_user_id))
 
-  // An unfollowed broadcaster's mute stays until the user removes it, so fall
-  // back to the raw id when the channel is no longer in the followed list.
-  const nameFor = (broadcasterUserId: string) =>
-    channels.find((c) => c.broadcaster_user_id === broadcasterUserId)
-      ?.broadcaster_display_name ?? broadcasterUserId
-
   return (
     <section data-testid="muted-channels">
-      <div className="flex items-center justify-between gap-2 px-4 pt-6 pb-2">
-        <h2 className="text-base font-semibold text-muted-foreground">
-          {t("alerts.muted_title")}
-        </h2>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => setAddOpen(true)}
-          aria-label={t("alerts.mute_add_aria")}
-          className="shrink-0"
-        >
-          <PlusIcon className="size-5" />
-        </Button>
-      </div>
+      <SectionHeading
+        title={t("alerts.muted_title")}
+        addText={t("alerts.add")}
+        addLabel={t("alerts.mute_add_aria")}
+        onAdd={() => setAddOpen(true)}
+      />
       {(mutes ?? []).length === 0 ? (
-        <p className="px-4 pb-2 text-sm text-muted-foreground">
+        <p className="px-4 py-3 text-sm text-muted-foreground">
           {t("alerts.muted_empty")}
         </p>
       ) : (
-        <ul className="mx-4 divide-y divide-border rounded-lg border border-border bg-card">
+        <RowList>
           {(mutes ?? []).map((m) => {
-            const name = nameFor(m.broadcaster_user_id)
+            // An unfollowed broadcaster's mute stays until the user removes
+            // it, so fall back to the raw id when the channel isn't synced.
+            const channel = channels.find(
+              (c) => c.broadcaster_user_id === m.broadcaster_user_id,
+            )
+            const name =
+              channel?.broadcaster_display_name ?? m.broadcaster_user_id
             return (
-              <li
-                key={m.id}
-                data-broadcaster-user-id={m.broadcaster_user_id}
-                className="flex items-center justify-between gap-2 px-3 py-2"
-              >
-                <span className="truncate text-sm font-medium">{name}</span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={unmute.isPending}
-                  aria-label={t("alerts.unmute_aria", { channel: name })}
-                  onClick={() =>
-                    unmute.mutate(m.id, {
-                      onSuccess: () =>
-                        toast.success(
-                          t("mute.unmuted_toast", { channel: name }),
-                        ),
-                    })
-                  }
-                >
-                  {t("alerts.unmute")}
-                </Button>
+              <li key={m.id} data-broadcaster-user-id={m.broadcaster_user_id}>
+                <div className={ROW_GRID}>
+                  <ChannelAvatar
+                    name={name}
+                    imageUrl={channel?.broadcaster_profile_image_url ?? null}
+                  />
+                  <RowText title={name} />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={unmute.isPending}
+                    aria-label={t("alerts.unmute_aria", { channel: name })}
+                    className="h-11"
+                    onClick={() =>
+                      unmute.mutate(m.id, {
+                        onSuccess: () =>
+                          toast.success(
+                            t("mute.unmuted_toast", { channel: name }),
+                          ),
+                      })
+                    }
+                  >
+                    {t("alerts.unmute")}
+                  </Button>
+                </div>
               </li>
             )
           })}
-        </ul>
+        </RowList>
       )}
 
       <AddChannelDialog

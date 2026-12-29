@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest"
 import {
   buildChannelAlertGroups,
+  countListedExclusions,
   filterChannelAlertGroups,
+  summarizeCovers,
+  visibleGlobalPreferences,
+  type AlertCategory,
   type ChannelAlertGroup,
 } from "../../../apps/web/src/routes/alerts/alert-groups"
-import type { ChannelPreference } from "../../../apps/web/src/types/preference"
+import type {
+  ChannelPreference,
+  GlobalPreference,
+} from "../../../apps/web/src/types/preference"
 import type { FollowedChannel } from "../../../apps/web/src/types/channel"
 
 function pref(
@@ -343,5 +350,91 @@ describe("filterChannelAlertGroups", () => {
   it("should return an empty array when nothing matches", () => {
     const groups = [group({ displayName: "Alanzoka" })]
     expect(filterChannelAlertGroups(groups, "xyz")).toEqual([])
+  })
+})
+
+function globalPref(
+  id: string,
+  excludedBroadcasters: string[] = [],
+): GlobalPreference {
+  return {
+    id,
+    category_id: id,
+    category_name: id,
+    box_art_url: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+    exclusions: excludedBroadcasters.map((b) => ({
+      id: `e-${b}`,
+      broadcaster_user_id: b,
+      created_at: "2026-01-01T00:00:00.000Z",
+    })),
+  }
+}
+
+describe("countListedExclusions", () => {
+  it("should count only exclusions for channels the dialog can list", () => {
+    const channels = [
+      channel({ broadcaster_user_id: "1" }),
+      channel({ broadcaster_user_id: "2" }),
+    ]
+    expect(
+      countListedExclusions(globalPref("g", ["1", "2", "gone"]), channels),
+    ).toBe(2)
+  })
+
+  it("should be zero when the preference has no exclusions", () => {
+    expect(
+      countListedExclusions(globalPref("g"), [
+        channel({ broadcaster_user_id: "1" }),
+      ]),
+    ).toBe(0)
+  })
+
+  it("should be zero while no channels are known", () => {
+    expect(countListedExclusions(globalPref("g", ["1"]), [])).toBe(0)
+  })
+})
+
+describe("visibleGlobalPreferences", () => {
+  const prefs = ["a", "b", "c", "d", "e", "f", "g"].map((id) => globalPref(id))
+
+  it("should show the first five while collapsed", () => {
+    expect(visibleGlobalPreferences(prefs, false).map((p) => p.id)).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+    ])
+  })
+
+  it("should show every alert when expanded", () => {
+    expect(visibleGlobalPreferences(prefs, true)).toHaveLength(7)
+  })
+
+  it("should show all of a short list", () => {
+    expect(visibleGlobalPreferences(prefs.slice(0, 3), false)).toHaveLength(3)
+  })
+})
+
+describe("summarizeCovers", () => {
+  const category = (id: string): AlertCategory => ({
+    preferenceId: id,
+    categoryId: id,
+    categoryName: id,
+    boxArtUrl: null,
+    alsoGlobal: false,
+  })
+
+  it("should keep up to three covers and count the rest", () => {
+    const result = summarizeCovers(["a", "b", "c", "d", "e", "f"].map(category))
+    expect(result.covers.map((c) => c.categoryId)).toEqual(["a", "b", "c"])
+    expect(result.extra).toBe(3)
+  })
+
+  it("should have no extra when three or fewer", () => {
+    expect(summarizeCovers(["a", "b"].map(category))).toMatchObject({
+      extra: 0,
+    })
   })
 })

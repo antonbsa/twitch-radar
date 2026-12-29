@@ -1,4 +1,5 @@
-import type { ChannelPreference } from "@/types/preference"
+import type { ChannelPreference, GlobalPreference } from "@/types/preference"
+import type { ChannelDialogTarget } from "@/components/channel-preferences-dialog"
 import type { FollowedChannel } from "@/types/channel"
 
 export interface AlertCategory {
@@ -10,17 +11,9 @@ export interface AlertCategory {
   alsoGlobal: boolean
 }
 
-export interface ChannelAlertGroup {
-  broadcasterUserId: string
-  displayName: string
-  profileImageUrl: string | null
-  isLive: boolean
+/** A channel row: what its dialog needs, plus the alerts and ordering data. */
+export interface ChannelAlertGroup extends ChannelDialogTarget {
   viewerCount: number | null
-  /**
-   * True when the channel is absent from the synced followed-channel list, so
-   * only its id is known. These sort last and cannot open the preference sheet.
-   */
-  isUnsynced: boolean
   categories: AlertCategory[]
 }
 
@@ -113,4 +106,48 @@ function compareGroups(a: ChannelAlertGroup, b: ChannelAlertGroup): number {
   return a.displayName.localeCompare(b.displayName, undefined, {
     sensitivity: "base",
   })
+}
+
+/** Global alerts shown before the "Show all" toggle. */
+export const GLOBAL_ALERTS_COLLAPSED_COUNT = 5
+
+/** Covers shown on a channel row before the "+N". */
+export const CHANNEL_COVERS_MAX = 3
+
+/**
+ * Exclusions the category dialog can list: it names channels from the synced
+ * follows, so an exclusion for a broadcaster missing from them isn't counted.
+ */
+export function countListedExclusions(
+  preference: GlobalPreference,
+  channels: FollowedChannel[],
+): number {
+  const followed = new Set(channels.map((c) => c.broadcaster_user_id))
+  const excluded = new Set(
+    preference.exclusions
+      .map((e) => e.broadcaster_user_id)
+      .filter((id) => followed.has(id)),
+  )
+  return excluded.size
+}
+
+/** The first `GLOBAL_ALERTS_COLLAPSED_COUNT` global alerts unless `showAll`. */
+export function visibleGlobalPreferences(
+  preferences: GlobalPreference[],
+  showAll: boolean,
+): GlobalPreference[] {
+  return showAll
+    ? preferences
+    : preferences.slice(0, GLOBAL_ALERTS_COLLAPSED_COUNT)
+}
+
+/** Covers to draw for a channel row and how many more categories they stand for. */
+export function summarizeCovers(categories: AlertCategory[]): {
+  covers: AlertCategory[]
+  extra: number
+} {
+  return {
+    covers: categories.slice(0, CHANNEL_COVERS_MAX),
+    extra: Math.max(0, categories.length - CHANNEL_COVERS_MAX),
+  }
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect } from "vitest"
-import type { Page } from "playwright"
+import type { Locator, Page } from "playwright"
 import {
   E2E_BROADCASTER_PREFIX,
   resetState,
@@ -19,14 +19,35 @@ function broadcasterId(suffix: string): string {
   return `${E2E_BROADCASTER_PREFIX}alerts_${suffix}`
 }
 
-/** Opens a channel's dialog from its card on the Alerts page. */
+/** Opens a global alert's category dialog from the index list. */
+async function openCategoryDialog(page: Page, categoryName: string) {
+  await page
+    .getByTestId("global-alerts")
+    .getByRole("button", { name: new RegExp(categoryName) })
+    .click()
+  const dialog = page.getByTestId("exclusions-dialog")
+  await expectVisible(dialog)
+  return dialog
+}
+
+/** Opens a channel's dialog from its row on the index list. */
 async function openChannelDialog(page: Page, displayName: string) {
   await page
-    .getByRole("button", { name: `Add category for ${displayName}` })
+    .locator(
+      `[data-testid="channel-alerts-row"][data-display-name="${displayName}"] button`,
+    )
     .click()
   const dialog = page.getByTestId("channel-dialog")
   await expectVisible(dialog)
   return dialog
+}
+
+/** The two-step "Remove alert" button of an open category dialog. */
+async function removeGlobalAlert(dialog: Locator) {
+  await dialog.getByRole("button", { name: "Remove alert" }).click()
+  await expectVisible(dialog.locator('[data-confirming="true"]'))
+  await dialog.getByRole("button", { name: "Tap again to remove" }).click()
+  await expectHidden(dialog)
 }
 
 describe("Alerts view", () => {
@@ -218,17 +239,10 @@ describe("Alerts view", () => {
     expect(await page.locator("[data-sonner-toast]").count()).toBe(1)
     expect(await page.getByText("Alert created:").count()).toBe(0)
 
-    const removeButton = page.getByRole("button", { name: "Remove Minecraft" })
-    await removeButton.click()
-    // First click only arms the chip — a second click is required to
-    // actually remove it.
-    await expectVisible(page.locator('[data-confirming="true"]'))
-    await expectVisible(page.getByText("Minecraft"))
-
-    await removeButton.click()
+    // First tap only arms the removal; the second one removes it and closes
+    // the dialog.
+    await removeGlobalAlert(await openCategoryDialog(page, "Minecraft"))
     await expectVisible(page.getByText("No global alerts set."))
-    // The chip, not the text: the removal toast names the category too.
-    await expectHidden(removeButton)
     // The removal toast replaces the prompt in the same slot without
     // inheriting its Enable action.
     await expectVisible(
@@ -317,12 +331,8 @@ describe("Alerts view", () => {
 
     // Clean up so this test's state doesn't leak into the next one (this
     // describe block only resets in beforeAll/afterAll, not between tests).
-    const removeButton = page.getByRole("button", {
-      name: "Remove Just Chatting",
-    })
-    await removeButton.click()
-    await removeButton.click()
-    await expectHidden(page.getByText("Just Chatting"))
+    await removeGlobalAlert(await openCategoryDialog(page, "Just Chatting"))
+    await expectHidden(page.getByTestId("global-alerts"))
   })
 
   it("should not prompt to enable push when it is already enabled", async ({
@@ -363,7 +373,9 @@ describe("Alerts view", () => {
     // No prompt — the sheet closes on success exactly as before #29, and
     // the plain success toast stays.
     await expectHidden(dialog)
-    await expectVisible(page.getByRole("button", { name: "Remove Music" }))
+    await expectVisible(
+      page.getByTestId("global-alerts").getByRole("button", { name: /Music/ }),
+    )
     await expectVisible(page.getByText("Alert created:"))
     expect(
       await page
@@ -386,14 +398,14 @@ describe("Alerts view", () => {
 
     await page.goto(`${WEB_URL}/alerts`)
 
-    await expectVisible(page.getByRole("heading", { name: "Global" }))
+    await expectVisible(page.getByRole("heading", { name: "All channels" }))
     await expectVisible(page.getByText("No global alerts set."))
     await expectVisible(page.getByRole("heading", { name: "Per channel" }))
     await expectVisible(page.getByText("No per-channel alerts set."))
     expect(await page.getByRole("tab").count()).toBe(0)
   })
 
-  it("should group a channel's categories into one card and remove one of them", async ({
+  it("should group a channel's categories into one row and remove one of them from its dialog", async ({
     authenticatedSession,
   }) => {
     const id = broadcasterId("grouped")
@@ -446,30 +458,32 @@ describe("Alerts view", () => {
 
     await page.goto(`${WEB_URL}/alerts`)
 
-    // One card, one name, both categories.
-    await expectVisible(page.getByText("GroupedStreamer"))
-    expect(await page.getByText("GroupedStreamer").count()).toBe(1)
-    await expectVisible(page.getByText("GTA V"))
-    await expectVisible(page.getByText("Minecraft"))
+    // One row, one name, both categories listed in order.
+    const row = page.locator('[data-testid="channel-alerts-row"]')
+    await expectVisible(row)
+    expect(await row.count()).toBe(1)
+    await expectVisible(row.getByText("GTA V, Minecraft"))
 
-    const removeGta = page.getByRole("button", {
-      name: "Remove GTA V for GroupedStreamer",
-    })
+    const dialog = await openChannelDialog(page, "GroupedStreamer")
+    const removeGta = dialog.getByRole("button", { name: "Remove GTA V" })
     await removeGta.click()
+    await expectVisible(dialog.locator('[data-confirming="true"]'))
     await removeGta.click()
 
-    // The chip, not the text: the removal toast names the category too.
     await expectHidden(removeGta)
-    await expectVisible(page.getByText("Minecraft"))
-    await expectVisible(page.getByText("GroupedStreamer").first())
     await expectVisible(
       page.locator("[data-sonner-toast]", {
         hasText: "Alert removed: GroupedStreamer · GTA V",
       }),
     )
+    // The dialog stays open; the index row now lists the remaining category.
+    await expectVisible(
+      dialog.getByRole("button", { name: "Remove Minecraft" }),
+    )
+    await expectVisible(row.getByText("Minecraft", { exact: true }))
   })
 
-  it("should mark a per-channel category that an active global preference also covers", async ({
+  it("should mark a per-channel category that an active global preference also covers, on the row and in the dialog", async ({
     authenticatedSession,
   }) => {
     const id = broadcasterId("overlap")
@@ -513,12 +527,14 @@ describe("Alerts view", () => {
 
     await page.goto(`${WEB_URL}/alerts`)
 
-    await expectVisible(page.getByText("Also in All channels"))
+    // The cover carries a globe badge on the index row.
+    await expectVisible(page.getByTestId("also-global-badge"))
+
+    const dialog = await openChannelDialog(page, "OverlapStreamer")
+    await expectVisible(dialog.getByText("Also in All channels"))
     // Still removable despite the marker.
     await expectVisible(
-      page.getByRole("button", {
-        name: "Remove Minecraft for OverlapStreamer",
-      }),
+      dialog.getByRole("button", { name: "Remove Minecraft" }),
     )
   })
 
@@ -577,9 +593,9 @@ describe("Alerts view", () => {
     await expectVisible(page.getByText("ZzzLive"))
 
     const names = await page
-      .locator('[data-testid="channel-alerts-card"]')
-      .evaluateAll((cards) =>
-        cards.map((card) => card.getAttribute("data-display-name")),
+      .locator('[data-testid="channel-alerts-row"]')
+      .evaluateAll((rows) =>
+        rows.map((row) => row.getAttribute("data-display-name")),
       )
     expect(names).toEqual(["ZzzLive", "AaaOffline"])
   })
@@ -728,87 +744,13 @@ describe("Alerts view", () => {
     await page.getByPlaceholder("Add a category").fill("mine")
     await page.getByRole("button", { name: "Minecraft" }).click()
 
-    const card = page.locator(
-      '[data-testid="channel-alerts-card"][data-display-name="FreshStreamer"]',
+    // The dialog stays open after adding; the row shows up behind it.
+    const row = page.locator(
+      '[data-testid="channel-alerts-row"][data-display-name="FreshStreamer"]',
     )
-    await expectVisible(card)
-    await expectVisible(card.getByText("Minecraft"))
-  })
-
-  it("should only ever arm one chip for removal at a time, across both sections", async ({
-    authenticatedSession,
-  }) => {
-    const id = broadcasterId("singlearm")
-    await seedFollowedChannels([
-      {
-        broadcasterUserId: id,
-        broadcasterLogin: "singlearmstreamer",
-        broadcasterDisplayName: "SingleArmStreamer",
-      },
-    ])
-
-    const { page } = authenticatedSession
-    let gtaRemoved = false
-
-    await page.route("**/api/preferences", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: {
-            channel: gtaRemoved
-              ? []
-              : [
-                  {
-                    id: "pref_singlearm",
-                    broadcaster_user_id: id,
-                    category_id: "32982",
-                    category_name: "GTA V",
-                    created_at: new Date().toISOString(),
-                  },
-                ],
-            global: [
-              {
-                id: "glob_singlearm",
-                category_id: "509658",
-                category_name: "Just Chatting",
-                created_at: new Date().toISOString(),
-                exclusions: [],
-              },
-            ],
-          },
-        }),
-      }),
-    )
-    await page.route("**/api/preferences/channel/pref_singlearm", (route) => {
-      gtaRemoved = true
-      return route.fulfill({ status: 204, body: "" })
-    })
-
-    await page.goto(`${WEB_URL}/alerts`)
-
-    const globalChip = page.getByRole("button", {
-      name: "Remove Just Chatting",
-    })
-    const channelChip = page.getByRole("button", {
-      name: "Remove GTA V for SingleArmStreamer",
-    })
-
-    await globalChip.click()
-    await expectVisible(page.locator('[data-confirming="true"]'))
-    expect(await page.locator('[data-confirming="true"]').count()).toBe(1)
-
-    // Arming the per-channel chip disarms the global one — only one chip is
-    // ever armed across the whole page, not one per section.
-    await channelChip.click()
-    expect(await page.locator('[data-confirming="true"]').count()).toBe(1)
-    expect(await channelChip.getAttribute("data-confirming")).toBe("true")
-    expect(await globalChip.getAttribute("data-confirming")).toBeNull()
-
-    // The newly-armed chip still confirms normally on a second click.
-    await channelChip.click()
-    await expectHidden(page.getByText("GTA V"))
-    await expectVisible(page.getByText("Just Chatting"))
+    await expectVisible(row)
+    await expectVisible(row.getByText("Minecraft"))
+    await expectVisible(page.getByRole("button", { name: "Remove Minecraft" }))
   })
 
   it("should arm one removal at a time in the channel dialog, reset after 3s and disarm on close", async ({
@@ -1120,7 +1062,7 @@ describe("Alerts view", () => {
     await expectVisible(muted.getByText("MuteStreamer"))
   })
 
-  it("should show box art on the global alert chip and in the exclusions dialog title", async ({
+  it("should show box art on the global alert row and in the category dialog title", async ({
     authenticatedSession,
   }) => {
     const { page } = authenticatedSession
@@ -1156,18 +1098,14 @@ describe("Alerts view", () => {
 
     await page.goto(`${WEB_URL}/alerts`)
     const artSelector =
-      'img[src="https://static-cdn.jtvnw.net/ttv-boxart/27471_IGDB-18x24.jpg"]'
-    await expectVisible(page.locator(artSelector))
+      'img[src="https://static-cdn.jtvnw.net/ttv-boxart/27471_IGDB-40x54.jpg"]'
+    await expectVisible(page.getByTestId("global-alerts").locator(artSelector))
 
-    await page
-      .getByRole("button", { name: "Excluded channels for Minecraft" })
-      .click()
-    await expectVisible(
-      page.getByTestId("exclusions-dialog").locator(artSelector),
-    )
+    const dialog = await openCategoryDialog(page, "Minecraft")
+    await expectVisible(dialog.locator(artSelector))
   })
 
-  it("should add and remove a global category exclusion from the chip's dialog", async ({
+  it("should add and remove a global category exclusion from the category dialog", async ({
     authenticatedSession,
   }) => {
     const id = broadcasterId("exclusion")
@@ -1187,11 +1125,8 @@ describe("Alerts view", () => {
 
     const { page } = authenticatedSession
     await page.goto(`${WEB_URL}/alerts`)
-    await page
-      .getByRole("button", { name: "Excluded channels for Exclusion Category" })
-      .click()
-
-    const dialog = page.getByTestId("exclusions-dialog")
+    await expectVisible(page.getByText("No exceptions").first())
+    const dialog = await openCategoryDialog(page, "Exclusion Category")
     await expectVisible(dialog.getByText("No channels excluded."))
 
     await dialog
@@ -1202,9 +1137,12 @@ describe("Alerts view", () => {
 
     // Persisted: the exclusion survives a reload.
     await page.reload()
-    await page
-      .getByRole("button", { name: "Excluded channels for Exclusion Category" })
-      .click()
+    await expectVisible(
+      page
+        .getByTestId("global-alerts")
+        .getByRole("button", { name: /Exclusion Category.*Except 1 channel/ }),
+    )
+    await openCategoryDialog(page, "Exclusion Category")
     await expectVisible(
       page.getByTestId("excluded-channels").getByText("ExclusionStreamer"),
     )
@@ -1233,12 +1171,7 @@ describe("Alerts view", () => {
 
     const { page } = authenticatedSession
     await page.goto(`${WEB_URL}/alerts`)
-    await page
-      .getByRole("button", {
-        name: "Excluded channels for Optimistic Category",
-      })
-      .click()
-    const dialog = page.getByTestId("exclusions-dialog")
+    const dialog = await openCategoryDialog(page, "Optimistic Category")
 
     // Hold the POST: the row must already be in the excluded list.
     let release: () => void = () => {}
@@ -1281,6 +1214,105 @@ describe("Alerts view", () => {
       .click()
     await expectVisible(
       dialog.getByTestId("excluded-channels").getByText("OptimisticStreamer"),
+    )
+  })
+
+  it("should keep a channel's exclusions in step between its dialog, the category dialog and the index count", async ({
+    authenticatedSession,
+  }) => {
+    const id = broadcasterId("crossside")
+    await seedFollowedChannels([
+      {
+        broadcasterUserId: id,
+        broadcasterLogin: "crosssidestreamer",
+        broadcasterDisplayName: "CrossSideStreamer",
+      },
+    ])
+    await seedPreferences({
+      global: [{ categoryId: "cross_cat", categoryName: "Cross Category" }],
+    })
+
+    const { page } = authenticatedSession
+    await page.goto(`${WEB_URL}/alerts`)
+    const globalRow = page
+      .getByTestId("global-alerts")
+      .getByRole("button", { name: /Cross Category/ })
+    await expectVisible(globalRow.getByText("No exceptions"))
+
+    // The picker lists channels without alerts too.
+    await page.getByRole("button", { name: "Add channel", exact: true }).click()
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "CrossSideStreamer" })
+      .click()
+    const channelDialog = page.getByTestId("channel-dialog")
+    await expectVisible(channelDialog)
+    const toggle = channelDialog.getByRole("switch", {
+      name: "Cross Category",
+    })
+    await expectVisible(toggle)
+    expect(await toggle.isChecked()).toBe(true)
+    const switchRow = channelDialog.locator(
+      'li[data-category-name="Cross Category"]',
+    )
+    await expectVisible(switchRow.getByText("Notifies", { exact: true }))
+
+    // Hold the POST: the switch flips at once but stays disabled until the
+    // exclusion has a real id to delete.
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route(
+      "**/api/preferences/global/*/exclusions",
+      async (route) => {
+        await held
+        await route.continue()
+      },
+    )
+    await toggle.click()
+    await expectVisible(switchRow.getByText("Doesn't notify for this channel"))
+    expect(await toggle.isChecked()).toBe(false)
+    expect(await toggle.getAttribute("aria-disabled")).toBe("true")
+    const refetched = page.waitForResponse(
+      (res) =>
+        res.request().method() === "GET" &&
+        new URL(res.url()).pathname === "/api/preferences",
+    )
+    release()
+    await refetched
+    await page.unroute("**/api/preferences/global/*/exclusions")
+    await expect
+      .poll(() => toggle.getAttribute("aria-disabled"))
+      .not.toBe("true")
+
+    // The index count and the category dialog follow.
+    await channelDialog.getByRole("button", { name: "Close" }).click()
+    await expectHidden(channelDialog)
+    await expectVisible(globalRow.getByText("Except 1 channel"))
+    const categoryDialog = await openCategoryDialog(page, "Cross Category")
+    await expectVisible(
+      categoryDialog
+        .getByTestId("excluded-channels")
+        .getByText("CrossSideStreamer"),
+    )
+
+    // And the reverse: re-including from the category side flips the switch.
+    await categoryDialog
+      .getByRole("button", { name: "Stop excluding CrossSideStreamer" })
+      .click()
+    await expectVisible(categoryDialog.getByText("No channels excluded."))
+    await categoryDialog.getByRole("button", { name: "Close" }).click()
+    await expectHidden(categoryDialog)
+    await expectVisible(globalRow.getByText("No exceptions"))
+
+    await page.getByRole("button", { name: "Add channel", exact: true }).click()
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "CrossSideStreamer" })
+      .click()
+    await expectVisible(
+      page
+        .getByTestId("channel-dialog")
+        .getByRole("switch", { name: "Cross Category", checked: true }),
     )
   })
 
@@ -1347,6 +1379,163 @@ describe("Alerts view", () => {
     )
   })
 
+  it("should let a channel missing from the synced follows open its dialog for removal only", async ({
+    authenticatedSession,
+  }) => {
+    const id = broadcasterId("unsynced")
+    const { page } = authenticatedSession
+    let removed = false
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            channel: removed
+              ? []
+              : [
+                  {
+                    id: "pref_unsynced",
+                    broadcaster_user_id: id,
+                    category_id: "27471",
+                    category_name: "Minecraft",
+                    box_art_url: null,
+                    created_at: new Date().toISOString(),
+                  },
+                ],
+            global: [
+              {
+                id: "glob_unsynced",
+                category_id: "509658",
+                category_name: "Just Chatting",
+                box_art_url: null,
+                created_at: new Date().toISOString(),
+                exclusions: [],
+              },
+            ],
+          },
+        }),
+      }),
+    )
+    await page.route("**/api/preferences/channel/pref_unsynced", (route) => {
+      removed = true
+      return route.fulfill({ status: 204, body: "" })
+    })
+
+    await page.goto(`${WEB_URL}/alerts`)
+    const row = page.locator(
+      `[data-testid="channel-alerts-row"][data-display-name="${id}"]`,
+    )
+    await expectVisible(row.getByText("Channel not synced"))
+
+    const dialog = await openChannelDialog(page, id)
+    expect(await dialog.getByPlaceholder("Add a category").count()).toBe(0)
+    expect(await dialog.getByRole("switch").count()).toBe(0)
+
+    const remove = dialog.getByRole("button", { name: "Remove Minecraft" })
+    await remove.click()
+    await expectVisible(dialog.locator('[data-confirming="true"]'))
+    await remove.click()
+    await expectVisible(dialog.getByText("No preferences saved."))
+    await expectHidden(row)
+  })
+
+  it("should show the first five global alerts, toggle the rest and count only listed exceptions", async ({
+    authenticatedSession,
+  }) => {
+    const id = broadcasterId("showall")
+    await seedFollowedChannels([
+      {
+        broadcasterUserId: id,
+        broadcasterLogin: "showallstreamer",
+        broadcasterDisplayName: "ShowAllStreamer",
+      },
+    ])
+
+    const { page } = authenticatedSession
+    const globals = Array.from({ length: 7 }, (_, i) => ({
+      id: `glob_showall_${i}`,
+      category_id: `showall_${i}`,
+      category_name: `Showall Category ${i}`,
+      box_art_url: null,
+      created_at: new Date().toISOString(),
+      // One listed exclusion and one for a broadcaster the dialog can't name.
+      exclusions:
+        i === 0
+          ? [
+              {
+                id: "excl_listed",
+                broadcaster_user_id: id,
+                created_at: new Date().toISOString(),
+              },
+              {
+                id: "excl_unlisted",
+                broadcaster_user_id: broadcasterId("showall_gone"),
+                created_at: new Date().toISOString(),
+              },
+            ]
+          : [],
+    }))
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { channel: [], global: globals } }),
+      }),
+    )
+
+    await page.goto(`${WEB_URL}/alerts`)
+    const rows = page.getByTestId("global-alerts").locator("li")
+    await expectVisible(rows.first())
+    expect(await rows.count()).toBe(5)
+    await expectVisible(rows.first().getByText("Except 1 channel"))
+
+    await page.getByRole("button", { name: "Show all (7)" }).click()
+    expect(await rows.count()).toBe(7)
+    await page.getByRole("button", { name: "Show fewer" }).click()
+    expect(await rows.count()).toBe(5)
+  })
+
+  it("should leave nothing armed when the category dialog closes", async ({
+    authenticatedSession,
+  }) => {
+    const { page } = authenticatedSession
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            channel: [],
+            global: [
+              {
+                id: "glob_disarm",
+                category_id: "27471",
+                category_name: "Minecraft",
+                box_art_url: null,
+                created_at: new Date().toISOString(),
+                exclusions: [],
+              },
+            ],
+          },
+        }),
+      }),
+    )
+
+    await page.goto(`${WEB_URL}/alerts`)
+    const dialog = await openCategoryDialog(page, "Minecraft")
+    await dialog.getByRole("button", { name: "Remove alert" }).click()
+    await expectVisible(
+      dialog.getByRole("button", { name: "Tap again to remove" }),
+    )
+    await dialog.getByRole("button", { name: "Close" }).click()
+    await expectHidden(dialog)
+
+    const reopened = await openCategoryDialog(page, "Minecraft")
+    await expectVisible(reopened.getByRole("button", { name: "Remove alert" }))
+    expect(await reopened.locator('[data-confirming="true"]').count()).toBe(0)
+  })
+
   it("should not overlap exclusion requests when a switch is flipped back while one is in flight", async ({
     authenticatedSession,
   }) => {
@@ -1404,6 +1593,119 @@ describe("Alerts view", () => {
       .poll(() => toggle.getAttribute("aria-disabled"))
       .not.toBe("true")
     expect(methods).toEqual(["DELETE"])
+  })
+
+  it("should open the next category dialog with an empty search after removing one", async ({
+    authenticatedSession,
+  }) => {
+    const id = broadcasterId("resetsearch")
+    await seedFollowedChannels([
+      {
+        broadcasterUserId: id,
+        broadcasterLogin: "resetsearchstreamer",
+        broadcasterDisplayName: "ResetSearchStreamer",
+      },
+    ])
+    const { page } = authenticatedSession
+    let removedA = false
+    const pref = (key: string, name: string) => ({
+      id: `glob_reset_${key}`,
+      category_id: `reset_${key}`,
+      category_name: name,
+      box_art_url: null,
+      created_at: new Date().toISOString(),
+      exclusions: [],
+    })
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            channel: [],
+            global: [
+              ...(removedA ? [] : [pref("a", "Reset Alpha")]),
+              pref("b", "Reset Beta"),
+            ],
+          },
+        }),
+      }),
+    )
+    await page.route("**/api/preferences/global/glob_reset_a", (route) => {
+      removedA = true
+      return route.fulfill({ status: 204, body: "" })
+    })
+
+    await page.goto(`${WEB_URL}/alerts`)
+    const dialogA = await openCategoryDialog(page, "Reset Alpha")
+    await dialogA
+      .getByRole("textbox", { name: "Search followed channels" })
+      .fill("zzz")
+    await removeGlobalAlert(dialogA)
+
+    const dialogB = await openCategoryDialog(page, "Reset Beta")
+    expect(
+      await dialogB
+        .getByRole("textbox", { name: "Search followed channels" })
+        .inputValue(),
+    ).toBe("")
+  })
+
+  it("should keep another category's dialog open when a slow removal finishes", async ({
+    authenticatedSession,
+  }) => {
+    const { page } = authenticatedSession
+    let removedA = false
+    const pref = (key: string, name: string) => ({
+      id: `glob_slow_${key}`,
+      category_id: `slow_${key}`,
+      category_name: name,
+      box_art_url: null,
+      created_at: new Date().toISOString(),
+      exclusions: [],
+    })
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            channel: [],
+            global: [
+              ...(removedA ? [] : [pref("a", "Slow Alpha")]),
+              pref("b", "Slow Beta"),
+            ],
+          },
+        }),
+      }),
+    )
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route("**/api/preferences/global/glob_slow_a", async (route) => {
+      await held
+      removedA = true
+      await route.fulfill({ status: 204, body: "" })
+    })
+
+    await page.goto(`${WEB_URL}/alerts`)
+    const dialogA = await openCategoryDialog(page, "Slow Alpha")
+    await dialogA.getByRole("button", { name: "Remove alert" }).click()
+    await dialogA.getByRole("button", { name: "Tap again to remove" }).click()
+    await dialogA.getByRole("button", { name: "Close" }).click()
+    await expectHidden(dialogA)
+
+    const dialogB = await openCategoryDialog(page, "Slow Beta")
+    // A's pending removal must not disable B's button.
+    expect(
+      await dialogB.getByRole("button", { name: "Remove alert" }).isEnabled(),
+    ).toBe(true)
+    const deleted = page.waitForResponse(
+      (res) => res.request().method() === "DELETE",
+    )
+    release()
+    await deleted
+    await expectVisible(page.locator("[data-sonner-toast]"))
+    await expectVisible(dialogB)
   })
 
   it("should say a muted channel is muted in its dialog, with the switches still usable", async ({

@@ -4,7 +4,7 @@ import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ChannelRow } from "@/routes/channels/components/channel-row"
-import { ChannelRowSkeleton } from "@/components/channel-row-skeleton"
+import { ChannelRowSkeleton } from "@/routes/channels/components/channel-row-skeleton"
 import { ChannelFiltersBar } from "@/routes/channels/components/channel-filters-bar"
 import {
   ChannelPreferencesDialog,
