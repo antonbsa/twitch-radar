@@ -141,6 +141,7 @@ export function GlobalExclusionsDialog({
                         removeExclusion.mutate({
                           preferenceId: preference.id,
                           exclusionId,
+                          broadcasterUserId: channel.broadcaster_user_id,
                         })
                       }
                       className="h-auto min-h-11 w-full justify-start gap-2 rounded-none px-3 py-2 text-left"

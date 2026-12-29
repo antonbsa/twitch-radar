@@ -16,6 +16,8 @@ interface CategorySearchListProps {
    * alive if the global preference is later removed.
    */
   globalCategoryIds?: string[]
+  /** Overrides the generic "Search categories" placeholder. */
+  placeholder?: string
   /** Pass false when the list sits below other content the user should see before the keyboard opens. */
   autoFocus?: boolean
 }
@@ -25,6 +27,7 @@ export function CategorySearchList({
   disabledCategoryIds = [],
   globalCategoryIds = [],
   autoFocus = true,
+  placeholder,
 }: CategorySearchListProps) {
   const [query, setQuery] = useState("")
   const { data, isFetching, isError, isEnabled } = useCategorySearch(query)
@@ -35,7 +38,7 @@ export function CategorySearchList({
       <SearchField
         value={query}
         onChange={setQuery}
-        placeholder={t("category_search.placeholder")}
+        placeholder={placeholder ?? t("category_search.placeholder")}
         clearLabel={t("category_search.clear_aria")}
         autoFocus={autoFocus}
       />

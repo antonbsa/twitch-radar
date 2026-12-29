@@ -627,7 +627,7 @@ describe("Channels view", () => {
     await page.getByRole("button", { name: "Configure ConfigStreamer" }).click()
     const dialog = page.getByRole("dialog")
     await expectVisible(dialog)
-    await expectVisible(dialog.getByText("ConfigStreamer"))
+    await expectVisible(dialog.getByRole("heading", { name: "ConfigStreamer" }))
   })
 
   // These tests assert on individual rows scoped by broadcaster ID rather
@@ -1060,7 +1060,9 @@ describe("Channels view", () => {
 
     const dialog = page.getByRole("dialog")
     await expectVisible(dialog)
-    await expectVisible(dialog.getByText("ConfigNotDetail"))
+    await expectVisible(
+      dialog.getByRole("heading", { name: "ConfigNotDetail" }),
+    )
     expect(await page.getByTestId("channel-detail-modal").count()).toBe(0)
   })
 

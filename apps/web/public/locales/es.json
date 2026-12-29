@@ -5,6 +5,7 @@
 
   "common.loading": "Cargando",
   "common.cancel": "Cancelar",
+  "common.remove": "Eliminar",
   "common.close": "Cerrar",
   "session.unknown_message": "No se pudo conectar con Twitch Radar. Revisa tu conexión e inténtalo de nuevo.",
   "session.retry": "Reintentar",
@@ -72,8 +73,16 @@
   "channel_row.last_live": "Estuvo en {category} {time}",
   "channel_row.configure_aria": "Configurar {name}",
 
-  "channel_preferences.saved_for_channel": "Guardado para este canal",
+  "channel_preferences.saved_for_channel": "Solo este canal",
   "channel_preferences.no_preferences": "No hay preferencias guardadas.",
+  "channel_preferences.description": "Alertas de este canal",
+  "channel_preferences.from_all_channels": "De Todos los canales",
+  "channel_preferences.from_all_channels_hint": "Desactívala para que {channel} no te avise de esa categoría.",
+  "channel_preferences.state_notifies": "Avisa",
+  "channel_preferences.state_excluded": "No avisa para este canal",
+  "channel_preferences.state_own_alert": "Aún avisa por su propia alerta",
+  "channel_preferences.state_channel_muted": "Canal silenciado, no avisa nada",
+  "channel_preferences.add_category_placeholder": "Añadir una categoría",
   "channel_preferences.remove_aria": "Eliminar {category}",
 
   "alerts.title": "Alertas",

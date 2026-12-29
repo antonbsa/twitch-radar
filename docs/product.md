@@ -18,7 +18,7 @@ Twitch viewers who follow many channels and care about specific games or topics 
 - **See who you follow, like Twitch's sidebar.** Live channels first, ordered by viewer count, then offline ones. Each live channel shows its current category and how long it has been there. Follows sync on first login and in the background afterwards, and a Sync button forces a refresh.
 - **Choose what to be notified about.** Two kinds of alert, both per category:
   - _Per channel_: notify me when this channel is in this category.
-  - _Global_: notify me when any channel I follow is in this category, optionally excluding specific channels.
+  - _Global_: notify me when any channel I follow is in this category, optionally excluding specific channels, from the category's side or from the channel's own alerts dialog.
 - **Receive a push notification.** Enable notifications from the Account tab. A tap opens the channel; on platforms that support notification actions you can also snooze.
 - **Stay in control.** Pause all notifications, mute a single channel, exclude channels from a global alert, or snooze a channel for 15 minutes from its detail view.
 - **Pick a language and see what's new.** The UI ships in English, Spanish and Brazilian Portuguese, and the Account tab shows the changelog.

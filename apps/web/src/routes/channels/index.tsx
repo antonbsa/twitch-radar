@@ -6,7 +6,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ChannelRow } from "@/routes/channels/components/channel-row"
 import { ChannelRowSkeleton } from "@/components/channel-row-skeleton"
 import { ChannelFiltersBar } from "@/routes/channels/components/channel-filters-bar"
-import { ChannelPreferencesDialog } from "@/components/channel-preferences-dialog"
+import {
+  ChannelPreferencesDialog,
+  channelDialogTarget,
+} from "@/components/channel-preferences-dialog"
 import { ChannelDetailModal } from "@/routes/channels/components/channel-detail-modal"
 import { PageHeader } from "@/components/page-header"
 import { AsyncSection } from "@/components/async-section"
@@ -194,7 +197,7 @@ export function ChannelsPage() {
       </AsyncSection>
 
       <ChannelPreferencesDialog
-        channel={configuringChannel}
+        channel={configuringChannel && channelDialogTarget(configuringChannel)}
         onOpenChange={(open) => {
           if (!open) setConfiguringChannel(null)
         }}

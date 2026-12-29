@@ -1,7 +1,7 @@
 import { Ban, Globe } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AddCategoryChip } from "@/routes/alerts/components/add-category-chip"
-import { CategoryChip } from "@/components/categories/category-chip"
+import { CategoryChip } from "@/routes/alerts/components/category-chip"
 import { useLanguage } from "@/context/language-context"
 import type { GlobalPreference } from "@/types/preference"
 

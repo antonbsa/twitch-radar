@@ -8,7 +8,10 @@ import { AddChannelDialog } from "@/routes/alerts/components/add-channel-dialog"
 import { AddGlobalCategoryDialog } from "@/routes/alerts/components/add-global-category-dialog"
 import { ChannelAlertsCard } from "@/routes/alerts/components/channel-alerts-card"
 import { ChannelRowSkeleton } from "@/components/channel-row-skeleton"
-import { ChannelPreferencesDialog } from "@/components/channel-preferences-dialog"
+import {
+  ChannelPreferencesDialog,
+  channelDialogTarget,
+} from "@/components/channel-preferences-dialog"
 import { MutedChannelsSection } from "@/routes/alerts/components/muted-channels-section"
 import {
   PauseButton,
@@ -19,7 +22,7 @@ import { GlobalAlertsCard } from "@/routes/alerts/components/global-alerts-card"
 import { SearchField } from "@/components/search-field"
 import { useAuth } from "@/context/auth-context"
 import { useLanguage } from "@/context/language-context"
-import { useArmedChip } from "@/hooks/use-armed-chip"
+import { useArmedRemoval } from "@/hooks/use-armed-removal"
 import { useFollowedChannels } from "@/hooks/use-channels"
 import {
   buildChannelAlertGroups,
@@ -52,7 +55,7 @@ export function AlertsPage() {
   const [channelSearch, setChannelSearch] = useState("")
   const [configuringChannel, setConfiguringChannel] =
     useState<FollowedChannel | null>(null)
-  const { armedId: armedChipId, arm: armChip } = useArmedChip()
+  const { armedId: armedChipId, arm: armChip } = useArmedRemoval()
 
   const matcher = useAlertMatcher()
   const globalPreferences = useMemo(
@@ -238,7 +241,7 @@ export function AlertsPage() {
       />
 
       <ChannelPreferencesDialog
-        channel={configuringChannel}
+        channel={configuringChannel && channelDialogTarget(configuringChannel)}
         onOpenChange={(open) => {
           if (!open) setConfiguringChannel(null)
         }}

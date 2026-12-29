@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect } from "vitest"
+import type { Page } from "playwright"
 import {
   E2E_BROADCASTER_PREFIX,
   resetState,
@@ -16,6 +17,16 @@ import {
 
 function broadcasterId(suffix: string): string {
   return `${E2E_BROADCASTER_PREFIX}alerts_${suffix}`
+}
+
+/** Opens a channel's dialog from its card on the Alerts page. */
+async function openChannelDialog(page: Page, displayName: string) {
+  await page
+    .getByRole("button", { name: `Add category for ${displayName}` })
+    .click()
+  const dialog = page.getByTestId("channel-dialog")
+  await expectVisible(dialog)
+  return dialog
 }
 
 describe("Alerts view", () => {
@@ -625,13 +636,8 @@ describe("Alerts view", () => {
     )
 
     await page.goto(`${WEB_URL}/alerts`)
-    await page
-      .getByRole("button", { name: "Add category for LabelStreamer" })
-      .click()
-
-    const dialog = page.getByRole("dialog")
-    await expectVisible(dialog)
-    await dialog.getByPlaceholder("Search categories").fill("mine")
+    const dialog = await openChannelDialog(page, "LabelStreamer")
+    await dialog.getByPlaceholder("Add a category").fill("mine")
 
     const result = dialog.getByRole("button", { name: /Minecraft/ })
     await expectVisible(result)
@@ -717,9 +723,9 @@ describe("Alerts view", () => {
 
     // Both dialogs briefly exist during close animation, so assert on unique content
     await expectHidden(page.getByText("Add channel"))
-    await expectVisible(page.getByPlaceholder("Search categories"))
+    await expectVisible(page.getByPlaceholder("Add a category"))
 
-    await page.getByPlaceholder("Search categories").fill("mine")
+    await page.getByPlaceholder("Add a category").fill("mine")
     await page.getByRole("button", { name: "Minecraft" }).click()
 
     const card = page.locator(
@@ -803,6 +809,78 @@ describe("Alerts view", () => {
     await channelChip.click()
     await expectHidden(page.getByText("GTA V"))
     await expectVisible(page.getByText("Just Chatting"))
+  })
+
+  it("should arm one removal at a time in the channel dialog, reset after 3s and disarm on close", async ({
+    authenticatedSession,
+  }) => {
+    const id = broadcasterId("singlearm")
+    await seedFollowedChannels([
+      {
+        broadcasterUserId: id,
+        broadcasterLogin: "singlearmstreamer",
+        broadcasterDisplayName: "SingleArmStreamer",
+      },
+    ])
+
+    const { page } = authenticatedSession
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            channel: [
+              {
+                id: "pref_singlearm_gta",
+                broadcaster_user_id: id,
+                category_id: "32982",
+                category_name: "GTA V",
+                created_at: new Date().toISOString(),
+              },
+              {
+                id: "pref_singlearm_mc",
+                broadcaster_user_id: id,
+                category_id: "27471",
+                category_name: "Minecraft",
+                created_at: new Date().toISOString(),
+              },
+            ],
+            global: [],
+          },
+        }),
+      }),
+    )
+
+    await page.goto(`${WEB_URL}/alerts`)
+    const dialog = await openChannelDialog(page, "SingleArmStreamer")
+    const gta = dialog.getByRole("button", { name: "Remove GTA V" })
+    const minecraft = dialog.getByRole("button", { name: "Remove Minecraft" })
+    const armed = dialog.locator('[data-confirming="true"]')
+
+    // The same button element carries both states, and keeps a 44px target.
+    const handle = await gta.elementHandle()
+    await gta.click()
+    await expectVisible(armed)
+    expect(await handle?.getAttribute("data-confirming")).toBe("true")
+    expect((await gta.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+
+    // Arming another one disarms the first.
+    await minecraft.click()
+    expect(await armed.count()).toBe(1)
+    expect(await minecraft.getAttribute("data-confirming")).toBe("true")
+    expect(await gta.getAttribute("data-confirming")).toBeNull()
+
+    // Nothing confirms it: it resets by itself after about 3s.
+    await expectHidden(armed, 5000)
+
+    // Closing leaves nothing armed.
+    await gta.click()
+    await expectVisible(armed)
+    await dialog.getByRole("button", { name: "Close" }).click()
+    await expectHidden(dialog)
+    await openChannelDialog(page, "SingleArmStreamer")
+    expect(await armed.count()).toBe(0)
   })
 
   it("should filter per-channel cards by the channel search input", async ({
@@ -1204,5 +1282,216 @@ describe("Alerts view", () => {
     await expectVisible(
       dialog.getByTestId("excluded-channels").getByText("OptimisticStreamer"),
     )
+  })
+
+  it("should say an excluded channel still notifies through its own alert", async ({
+    authenticatedSession,
+  }) => {
+    const id = broadcasterId("ownalert")
+    await seedFollowedChannels([
+      {
+        broadcasterUserId: id,
+        broadcasterLogin: "ownalertstreamer",
+        broadcasterDisplayName: "OwnAlertStreamer",
+      },
+    ])
+
+    const { page } = authenticatedSession
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            channel: [
+              {
+                id: "pref_ownalert",
+                broadcaster_user_id: id,
+                category_id: "27471",
+                category_name: "Minecraft",
+                box_art_url: null,
+                created_at: new Date().toISOString(),
+              },
+            ],
+            global: [
+              {
+                id: "glob_ownalert",
+                category_id: "27471",
+                category_name: "Minecraft",
+                box_art_url: null,
+                created_at: new Date().toISOString(),
+                exclusions: [
+                  {
+                    id: "excl_ownalert",
+                    broadcaster_user_id: id,
+                    created_at: new Date().toISOString(),
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+      }),
+    )
+
+    await page.goto(`${WEB_URL}/alerts`)
+    const dialog = await openChannelDialog(page, "OwnAlertStreamer")
+    const toggle = dialog.getByRole("switch", { name: "Minecraft" })
+    expect(await toggle.isChecked()).toBe(false)
+    await expectVisible(
+      dialog.getByText("Still notifies through its own alert"),
+    )
+    // Excluding never touches the channel's own alert.
+    await expectVisible(
+      dialog.getByRole("button", { name: "Remove Minecraft" }),
+    )
+  })
+
+  it("should not overlap exclusion requests when a switch is flipped back while one is in flight", async ({
+    authenticatedSession,
+  }) => {
+    const id = broadcasterId("overlap_switch")
+    await seedFollowedChannels([
+      {
+        broadcasterUserId: id,
+        broadcasterLogin: "overlapswitchstreamer",
+        broadcasterDisplayName: "OverlapSwitchStreamer",
+      },
+    ])
+    await seedPreferences({
+      global: [
+        { categoryId: "overlap_switch_cat", categoryName: "Overlap Switch" },
+      ],
+    })
+
+    const { page } = authenticatedSession
+    await page.goto(`${WEB_URL}/alerts`)
+    await page.getByRole("button", { name: "Add channel", exact: true }).click()
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "OverlapSwitchStreamer" })
+      .click()
+    const dialog = page.getByTestId("channel-dialog")
+    const toggle = dialog.getByRole("switch", { name: "Overlap Switch" })
+    await expectVisible(toggle)
+    await toggle.click()
+    await expect
+      .poll(() => toggle.getAttribute("aria-disabled"))
+      .not.toBe("true")
+
+    // Hold the DELETE that re-includes the channel, then flip back at once.
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const methods: string[] = []
+    page.on("request", (req) => {
+      if (req.url().includes("/exclusions")) methods.push(req.method())
+    })
+    await page.route(
+      "**/api/preferences/global/*/exclusions/**",
+      async (route) => {
+        await held
+        await route.continue()
+      },
+    )
+    await toggle.click()
+    await expect.poll(() => toggle.getAttribute("aria-disabled")).toBe("true")
+    await toggle.click({ force: true })
+    expect(await toggle.isChecked()).toBe(true)
+    expect(methods).toEqual(["DELETE"])
+
+    release()
+    await expect
+      .poll(() => toggle.getAttribute("aria-disabled"))
+      .not.toBe("true")
+    expect(methods).toEqual(["DELETE"])
+  })
+
+  it("should say a muted channel is muted in its dialog, with the switches still usable", async ({
+    authenticatedSession,
+  }) => {
+    const id = broadcasterId("mutedialog")
+    await seedFollowedChannels([
+      {
+        broadcasterUserId: id,
+        broadcasterLogin: "mutedialogstreamer",
+        broadcasterDisplayName: "MuteDialogStreamer",
+      },
+    ])
+    const { page } = authenticatedSession
+    await page.route("**/api/notifications/mutes", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: [
+            {
+              id: "mute_dialog",
+              broadcaster_user_id: id,
+              created_at: new Date().toISOString(),
+            },
+          ],
+        }),
+      }),
+    )
+    await page.route("**/api/preferences", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            channel: [
+              {
+                id: "pref_mutedialog",
+                broadcaster_user_id: id,
+                category_id: "27471",
+                category_name: "Minecraft",
+                box_art_url: null,
+                created_at: new Date().toISOString(),
+              },
+            ],
+            global: [
+              {
+                id: "glob_mutedialog",
+                category_id: "27471",
+                category_name: "Minecraft",
+                box_art_url: null,
+                created_at: new Date().toISOString(),
+                exclusions: [],
+              },
+              {
+                id: "glob_mutedialog_b",
+                category_id: "509658",
+                category_name: "Just Chatting",
+                box_art_url: null,
+                created_at: new Date().toISOString(),
+                exclusions: [
+                  {
+                    id: "excl_mutedialog",
+                    broadcaster_user_id: id,
+                    created_at: new Date().toISOString(),
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+      }),
+    )
+
+    await page.goto(`${WEB_URL}/alerts`)
+    const dialog = await openChannelDialog(page, "MuteDialogStreamer")
+    const rows = dialog.getByTestId("channel-global-alerts").locator("li")
+    await expectVisible(
+      rows.first().getByText("Channel muted, nothing notifies"),
+    )
+    await expectVisible(
+      rows.nth(1).getByText("Channel muted, nothing notifies"),
+    )
+    expect(await dialog.getByText("Notifies", { exact: true }).count()).toBe(0)
+    expect(
+      await dialog
+        .getByRole("switch", { name: "Minecraft" })
+        .getAttribute("aria-disabled"),
+    ).not.toBe("true")
   })
 })
