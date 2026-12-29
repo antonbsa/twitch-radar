@@ -18,6 +18,10 @@ export const DEFAULT_CHANNEL_FILTERS: ChannelFilters = {
   sort: "viewers",
 }
 
+export function hasCategoryFilter(filters: ChannelFilters): boolean {
+  return filters.alertsOnly || filters.categories.length > 0
+}
+
 export interface LiveCategoryCount {
   name: string
   liveCount: number
@@ -96,16 +100,20 @@ export function applyChannelFilters(
         .map((category) => category.name)
     : filters.categories
 
+  const categoryFiltered = hasCategoryFilter(filters)
+
   const live = searched.filter((channel) => {
     if (!channel.is_live) return false
-    if (!filters.alertsOnly && allowedCategories.length === 0) return true
+    if (!categoryFiltered) return true
     return (
       channel.category_name !== null &&
       allowedCategories.includes(channel.category_name)
     )
   })
 
-  const offline = searched.filter((channel) => !channel.is_live)
+  const offline = categoryFiltered
+    ? []
+    : searched.filter((channel) => !channel.is_live)
 
   return {
     live: sortLive(live, filters.sort),

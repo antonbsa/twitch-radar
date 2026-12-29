@@ -15,10 +15,11 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useLanguage } from "@/context/language-context"
-import type {
-  ChannelFilters,
-  ChannelSort,
-  LiveCategoryCount,
+import {
+  hasCategoryFilter,
+  type ChannelFilters,
+  type ChannelSort,
+  type LiveCategoryCount,
 } from "@/routes/channels/channel-filters"
 
 // 44px touch-target height; responsive width (narrow on mobile, full label width at md+)
@@ -70,7 +71,8 @@ export function ChannelFiltersBar({
         className="flex-1"
       />
 
-      {categories.length > 0 && (
+      {/* Stays while a filter is active, or it couldn't be cleared once nobody is live. */}
+      {(categories.length > 0 || hasCategoryFilter(filters)) && (
         <DropdownMenu>
           <DropdownMenuTrigger
             className={CATEGORY_TRIGGER_CLASSNAME}
