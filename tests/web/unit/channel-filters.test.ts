@@ -145,16 +145,23 @@ describe("applyChannelFilters", () => {
     expect(result.live).toEqual([])
   })
 
-  it("should narrow the live section to a single selected category without affecting offline", () => {
+  it("should narrow the live section to a single selected category and hide offline", () => {
     const result = applyChannelFilters(channels, {
       ...DEFAULT_CHANNEL_FILTERS,
       categories: ["Music"],
     })
     expect(result.live.map((c) => c.broadcaster_user_id)).toEqual(["low"])
-    expect(result.offline.map((c) => c.broadcaster_user_id)).toEqual([
-      "apple",
-      "zebra",
-    ])
+    expect(result.offline).toEqual([])
+  })
+
+  it("should keep offline channels hidden when a search is combined with a category", () => {
+    const result = applyChannelFilters(channels, {
+      ...DEFAULT_CHANNEL_FILTERS,
+      search: "zeb",
+      categories: ["Music"],
+    })
+    expect(result.live).toEqual([])
+    expect(result.offline).toEqual([])
   })
 
   it("should narrow the live section to any of multiple selected categories", () => {
@@ -175,6 +182,7 @@ describe("applyChannelFilters", () => {
       (c) => c.broadcaster_user_id === "low",
     )
     expect(result.live.map((c) => c.broadcaster_user_id)).toEqual(["low"])
+    expect(result.offline).toEqual([])
   })
 
   it("should show no live channels when alerts-only is on and no category has an alert", () => {
