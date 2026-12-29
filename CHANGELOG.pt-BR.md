@@ -2,6 +2,26 @@
 
 O que mudou para quem usa o Twitch Radar, uma seção por versão lançada. Escrito em linguagem simples para o painel "Novidades" do app — sem números de PR, prefixos de commit ou mudanças internas; a lista técnica completa fica em cada GitHub Release, gerada a partir das labels dos PRs (ver [ADR 0050](docs/decisions/0050-changelog-as-source-of-truth-for-release-notes.md)). Uma seção `## Unreleased`, quando presente, é ignorada pelo painel e pelo parser de build.
 
+## v0.4.2 — 2026-12-29
+
+Uma página de Alertas mais limpa, com tudo sobre um alerta a um toque de distância.
+
+### New
+
+- Agora você pode excluir um canal de um alerta de "Todos os canais" direto nos alertas daquele canal.
+
+### Improved
+
+- A página de Alertas agora é uma lista única e mais fácil de ler, e tocar em um alerta ou canal abre tudo o que você pode mudar nele.
+- Cada alerta de "Todos os canais" agora mostra quais canais ele ignora.
+- Pausar agora é um botão liga/desliga no topo da página de Alertas e, enquanto as notificações estão pausadas, uma barra com o botão "Reativar" fica na parte de baixo da página.
+- Filtrar os canais por categoria agora mostra só os canais ao vivo que correspondem ao filtro, sem os offline logo abaixo.
+
+### Fixed
+
+- Um problema de conexão ao abrir o app não leva mais você para a tela de login: aparece uma mensagem com "Tentar novamente", e o app também tenta de novo quando você volta para ele.
+- Corrigido mais um caso em que a mesma notificação podia chegar duas vezes.
+
 ## v0.4.1 — 2026-11-08
 
 Um novo ícone de radar, confirmação antes de ações difíceis de desfazer e notificações mais confiáveis.
