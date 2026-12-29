@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react"
 
 // How long an armed (unconfirmed) removal stays highlighted before silently
-// resetting, so a chip never gets stuck waiting for a second click.
+// resetting, so a removal never gets stuck waiting for a second tap.
 const CONFIRM_RESET_MS = 3000
 
 /**
- * Tracks which single chip (by id) is currently armed for a click-to-confirm
+ * Tracks which single item (by id) is currently armed for a tap-to-confirm
  * removal, auto-resetting after a timeout. Arming a different id disarms
- * whichever one was armed before, so at most one chip is ever armed within
+ * whichever one was armed before, so at most one item is ever armed within
  * whatever scope owns this hook instance.
  */
-export function useArmedChip() {
+export function useArmedRemoval() {
   const [armedId, setArmedId] = useState<string | null>(null)
   const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 

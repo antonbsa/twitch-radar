@@ -29,8 +29,8 @@ export function AddChannelDialog({
   const [query, setQuery] = useState("")
   const { t } = useLanguage()
 
-  // Channels that already have a card are deliberately not filtered out:
-  // picking one opens its preferences dialog, the same result as tapping its own "+".
+  // Channels that already have alerts are deliberately not filtered out:
+  // picking one opens its dialog, the same result as tapping its row.
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase()
     const list = needle

@@ -10,12 +10,12 @@ describe("boxArtSrc", () => {
     ).toBe("https://static-cdn.jtvnw.net/ttv-boxart/27471_IGDB-40x54.jpg")
   })
 
-  it("should render the small size for chips and title lines", () => {
+  it("should render the cover size for a channel row's stack", () => {
     expect(
       boxArtSrc(
         "https://static-cdn.jtvnw.net/ttv-boxart/27471_IGDB-{width}x{height}.jpg",
-        "sm",
+        "cover",
       ),
-    ).toBe("https://static-cdn.jtvnw.net/ttv-boxart/27471_IGDB-18x24.jpg")
+    ).toBe("https://static-cdn.jtvnw.net/ttv-boxart/27471_IGDB-26x35.jpg")
   })
 })

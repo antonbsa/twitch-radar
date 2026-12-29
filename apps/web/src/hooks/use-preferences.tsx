@@ -1,4 +1,5 @@
 import {
+  useIsMutating,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -82,6 +83,30 @@ export function isOptimisticExclusion(exclusionId: string): boolean {
 }
 
 type CachedPreferences = { data: PreferencesResponse }
+
+/**
+ * True while an exclusion add or remove for this preference and broadcaster is
+ * in flight, until the refetch that follows it settles. Another request in
+ * that window could reach the API out of order and lose the change.
+ */
+export function useIsExclusionPending(
+  preferenceId: string,
+  broadcasterUserId: string,
+): boolean {
+  return (
+    useIsMutating({
+      mutationKey: EXCLUSION_MUTATION_KEY,
+      predicate: (mutation) => {
+        const variables = mutation.state.variables as
+          { preferenceId?: string; broadcasterUserId?: string } | undefined
+        return (
+          variables?.preferenceId === preferenceId &&
+          variables.broadcasterUserId === broadcasterUserId
+        )
+      },
+    }) > 0
+  )
+}
 
 /**
  * Optimistic feedback for exclusion add/remove: the dialog list updates on
@@ -246,6 +271,8 @@ export function useRemoveGlobalPreferenceExclusion() {
     }: {
       preferenceId: string
       exclusionId: string
+      /** Not sent; lets `useIsExclusionPending` match the request to its row. */
+      broadcasterUserId: string
     }) =>
       api.delete(
         `/preferences/global/${preferenceId}/exclusions/${exclusionId}`,

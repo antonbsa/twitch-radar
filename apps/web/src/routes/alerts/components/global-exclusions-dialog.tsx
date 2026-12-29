@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react"
-import { PlusIcon, XIcon } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { PlusIcon, Trash2Icon, XIcon } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -8,15 +8,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { CategoryBoxArt } from "@/components/categories/category-box-art"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
+import { ChannelAvatar } from "@/components/channel-avatar"
+import { ROW_GRID, RowList, RowText } from "@/components/list-rows"
 import { SearchField } from "@/components/search-field"
 import { useLanguage } from "@/context/language-context"
+import { useArmedRemoval } from "@/hooks/use-armed-removal"
 import {
   isOptimisticExclusion,
   useAddGlobalPreferenceExclusion,
+  useRemoveGlobalPreference,
   useRemoveGlobalPreferenceExclusion,
 } from "@/hooks/use-preferences"
+import { cn } from "@/lib/utils"
 import type { FollowedChannel } from "@/types/channel"
 import type { GlobalPreference } from "@/types/preference"
 
@@ -27,17 +30,41 @@ interface GlobalExclusionsDialogProps {
   channels: FollowedChannel[]
 }
 
-function ChannelAvatar({ channel }: { channel: FollowedChannel }) {
+const REMOVE_ALERT_ID = "remove-alert"
+
+/** A tappable channel row (avatar, name, trailing icon) spanning the full width. */
+function ChannelRowButton({
+  channel,
+  icon,
+  label,
+  disabled,
+  onClick,
+}: {
+  channel: FollowedChannel
+  icon: ReactNode
+  label: string
+  disabled?: boolean
+  onClick: () => void
+}) {
   return (
-    <Avatar size="sm">
-      <AvatarImage
-        src={channel.broadcaster_profile_image_url ?? undefined}
-        alt=""
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        ROW_GRID,
+        "grid-cols-[2.5rem_minmax(0,1fr)_1.5rem] hover:bg-muted disabled:opacity-50",
+      )}
+    >
+      <ChannelAvatar
+        name={channel.broadcaster_display_name}
+        imageUrl={channel.broadcaster_profile_image_url}
+        isLive={channel.is_live}
       />
-      <AvatarFallback>
-        {channel.broadcaster_display_name[0]?.toUpperCase()}
-      </AvatarFallback>
-    </Avatar>
+      <RowText title={channel.broadcaster_display_name} />
+      {icon}
+    </button>
   )
 }
 
@@ -52,9 +79,27 @@ export function GlobalExclusionsDialog({
   channels,
 }: GlobalExclusionsDialogProps) {
   const [query, setQuery] = useState("")
+  const [removingId, setRemovingId] = useState<string | null>(null)
   const { t } = useLanguage()
   const addExclusion = useAddGlobalPreferenceExclusion()
   const removeExclusion = useRemoveGlobalPreferenceExclusion()
+  const removePreference = useRemoveGlobalPreference()
+  const { armedId, arm, disarm } = useArmedRemoval()
+  const removeArmed = armedId === REMOVE_ALERT_ID
+
+  // Whatever closes the dialog (including a finished removal), the next
+  // preference opens with an empty search.
+  const [shownId, setShownId] = useState(preference?.id)
+  if (preference?.id !== shownId) {
+    setShownId(preference?.id)
+    setQuery("")
+  }
+
+  // A slow removal must only close the dialog it was started from.
+  const openIdRef = useRef(preference?.id)
+  useEffect(() => {
+    openIdRef.current = preference?.id
+  }, [preference?.id])
 
   const { excluded, candidates } = useMemo(() => {
     const exclusionByBroadcaster = new Map(
@@ -90,75 +135,64 @@ export function GlobalExclusionsDialog({
     <Dialog
       open={preference !== null}
       onOpenChange={(open) => {
-        if (!open) setQuery("")
+        if (!open) {
+          setQuery("")
+          disarm()
+        }
         onOpenChange(open)
       }}
     >
       <DialogContent fullScreen data-testid="exclusions-dialog">
-        {/* Title-only header, like the other full-screen dialogs, so it lines
-            up with the close button; a long category name may still wrap. */}
-        <DialogHeader className="min-h-14 justify-center px-4 pr-14">
-          <div className="flex items-center gap-2">
+        <DialogHeader className="min-h-[4.5rem] justify-center px-4 pr-14">
+          <div className="flex items-center gap-3">
             <CategoryBoxArt
               boxArtUrl={preference?.box_art_url}
               name={preference?.category_name ?? ""}
-              size="sm"
             />
-            <DialogTitle>
-              {t("exclusions.title", {
-                category: preference?.category_name ?? "",
-              })}
-            </DialogTitle>
+            <DialogTitle>{preference?.category_name}</DialogTitle>
           </div>
         </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <DialogDescription>{t("exclusions.description")}</DialogDescription>
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <DialogDescription className="px-4">
+            {t("exclusions.description")}
+          </DialogDescription>
           <section>
-            <h3 className="pb-2 text-sm font-semibold text-muted-foreground">
+            <h3 className="px-4 pb-1 text-[15px] font-semibold">
               {t("exclusions.excluded_title")}
             </h3>
             {excluded.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
+              <p className="px-4 text-sm text-muted-foreground">
                 {t("exclusions.empty")}
               </p>
             ) : (
-              <ul
-                data-testid="excluded-channels"
-                className="rounded-lg border border-border"
-              >
+              <RowList data-testid="excluded-channels">
                 {excluded.map(({ channel, exclusionId }) => (
                   <li key={channel.broadcaster_user_id}>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      // An unconfirmed add has no real id to delete yet.
-                      disabled={isOptimisticExclusion(exclusionId)}
-                      aria-label={t("exclusions.remove_aria", {
+                    <ChannelRowButton
+                      channel={channel}
+                      icon={<XIcon className="size-4 text-muted-foreground" />}
+                      label={t("exclusions.remove_aria", {
                         channel: channel.broadcaster_display_name,
                       })}
+                      // An unconfirmed add has no real id to delete yet.
+                      disabled={isOptimisticExclusion(exclusionId)}
                       onClick={() =>
                         preference &&
                         removeExclusion.mutate({
                           preferenceId: preference.id,
                           exclusionId,
+                          broadcasterUserId: channel.broadcaster_user_id,
                         })
                       }
-                      className="h-auto min-h-11 w-full justify-start gap-2 rounded-none px-3 py-2 text-left"
-                    >
-                      <ChannelAvatar channel={channel} />
-                      <span className="flex-1 truncate">
-                        {channel.broadcaster_display_name}
-                      </span>
-                      <XIcon className="size-4 text-muted-foreground" />
-                    </Button>
+                    />
                   </li>
                 ))}
-              </ul>
+              </RowList>
             )}
           </section>
 
           <section className="space-y-2">
-            <h3 className="text-sm font-semibold text-muted-foreground">
+            <h3 className="px-4 text-[15px] font-semibold">
               {t("exclusions.add_title")}
             </h3>
             <SearchField
@@ -167,19 +201,22 @@ export function GlobalExclusionsDialog({
               placeholder={t("alerts.channel_search_placeholder")}
               ariaLabel={t("alerts.channel_picker_search_aria")}
               clearLabel={t("alerts.clear_channel_search_aria")}
+              className="mx-4"
             />
             {candidates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
+              <p className="px-4 text-sm text-muted-foreground">
                 {t("alerts.no_channels_found")}
               </p>
             ) : (
-              <ul className="rounded-lg border border-border">
+              <RowList>
                 {candidates.map((channel) => (
                   <li key={channel.broadcaster_user_id}>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      aria-label={t("exclusions.add_aria", {
+                    <ChannelRowButton
+                      channel={channel}
+                      icon={
+                        <PlusIcon className="size-4 text-muted-foreground" />
+                      }
+                      label={t("exclusions.add_aria", {
                         channel: channel.broadcaster_display_name,
                       })}
                       onClick={() =>
@@ -189,19 +226,52 @@ export function GlobalExclusionsDialog({
                           broadcasterUserId: channel.broadcaster_user_id,
                         })
                       }
-                      className="h-auto min-h-11 w-full justify-start gap-2 rounded-none px-3 py-2 text-left"
-                    >
-                      <ChannelAvatar channel={channel} />
-                      <span className="flex-1 truncate">
-                        {channel.broadcaster_display_name}
-                      </span>
-                      <PlusIcon className="size-4 text-muted-foreground" />
-                    </Button>
+                    />
                   </li>
                 ))}
-              </ul>
+              </RowList>
             )}
           </section>
+
+          <div className="px-4">
+            <button
+              type="button"
+              data-confirming={removeArmed || undefined}
+              disabled={removingId === preference?.id}
+              onClick={() => {
+                if (!preference) return
+                if (!removeArmed) {
+                  arm(REMOVE_ALERT_ID)
+                  return
+                }
+                const removedId = preference.id
+                setRemovingId(removedId)
+                removePreference.mutate(
+                  { id: removedId, categoryName: preference.category_name },
+                  {
+                    onSuccess: () => {
+                      if (openIdRef.current !== removedId) return
+                      disarm()
+                      onOpenChange(false)
+                    },
+                    onSettled: () =>
+                      setRemovingId((id) => (id === removedId ? null : id)),
+                  },
+                )
+              }}
+              className={cn(
+                "flex h-12 w-full items-center justify-center gap-2 rounded-lg text-[15px] font-medium transition-colors duration-200 motion-reduce:transition-none disabled:opacity-60",
+                removeArmed
+                  ? "bg-destructive text-white"
+                  : "bg-destructive/15 text-destructive",
+              )}
+            >
+              <Trash2Icon aria-hidden="true" className="size-4" />
+              {removeArmed
+                ? t("exclusions.remove_alert_confirm")
+                : t("exclusions.remove_alert")}
+            </button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
